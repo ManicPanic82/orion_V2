@@ -88,6 +88,13 @@ def run_case(base_url: str, model: str, context: int, predict: int,
         "keep_alive": 0, "options": options
     }
     cold = stream_generate(endpoint, cold_payload, timeout)
+    # keep_alive=0 unloads the model after the cold measurement. Explicitly
+    # reload and warm it before collecting steady-state samples.
+    warmup_payload = {
+        "model": model, "prompt": prompt, "stream": True,
+        "keep_alive": "10m", "options": options
+    }
+    warmup = stream_generate(endpoint, warmup_payload, timeout)
     warm_runs = []
     for _ in range(repeats):
         payload = {
@@ -112,7 +119,8 @@ def run_case(base_url: str, model: str, context: int, predict: int,
         }
     return {
         "model": model, "num_ctx": context, "num_predict": predict,
-        "cold": metrics(cold), "warm": [metrics(x) for x in warm_runs],
+        "cold": metrics(cold), "warmup": metrics(warmup),
+        "warm": [metrics(x) for x in warm_runs],
         "gpu_before": gpu_snapshot(),
     }
 
