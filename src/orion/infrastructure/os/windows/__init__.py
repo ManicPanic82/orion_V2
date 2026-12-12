@@ -1,0 +1,1 @@
+"""Windows OS adapters package."""

@@ -1,0 +1,38 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+
+# Build / packaging
+build/
+dist/
+*.spec.bak
+
+# Test / type / coverage artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local environment / secrets
+.env
+*.local.json
+
+# Data produced at runtime (never committed)
+orion.db
+orion.db-wal
+orion.db-shm
+*.sqlite3
+artifacts/
+snapshots/
+logs/
+
+# Model / eval master material (kept off-machine per ADR-016)
+eval_cases/master/

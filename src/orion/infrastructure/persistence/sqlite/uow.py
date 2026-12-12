@@ -1,0 +1,222 @@
+"""UnitOfWork — state changes + events in ONE transaction."""
+
+from __future__ import annotations
+
+import json
+import sqlite3 as sqlite3_mod
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+from dataclasses import asdict
+from pathlib import Path
+from types import TracebackType
+
+from orion.domain.action import ActionRecord
+from orion.domain.models import DomainEvent, Objective, Plan, Task
+from orion.infrastructure.persistence.sqlite.connection import (
+    connect_wal,
+    integrity_check,
+)
+
+
+class UnitOfWork:
+    """Single writer for the DB. State + events committed atomically."""
+
+    def __init__(self, db_path: Path) -> None:
+        self.db_path = db_path
+        self._conn: sqlite3_mod.Connection | None = None
+
+    def __enter__(self) -> UnitOfWork:
+        self._conn = connect_wal(self.db_path)
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        if self._conn:
+            self._conn.close()
+            self._conn = None
+
+    @contextmanager
+    def transaction(self) -> Iterator[UnitOfWork]:
+        """Explicit BEGIN IMMEDIATE … COMMIT context over this UoW's connection."""
+        conn = self._require_conn()
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield self
+            conn.execute("COMMIT")
+        except Exception:
+            with suppress(sqlite3_mod.Error):
+                conn.execute("ROLLBACK")
+            raise
+
+    def _require_conn(self) -> sqlite3_mod.Connection:
+        if self._conn is None:
+            raise RuntimeError("UnitOfWork used outside its context manager")
+        return self._conn
+
+    def write_events(self, events: list[DomainEvent]) -> list[int]:
+        """Insert events, return their seq numbers."""
+        conn = self._require_conn()
+        seqs: list[int] = []
+        for ev in events:
+            cur = conn.execute(
+                """
+                INSERT INTO events
+                (aggregate_type, aggregate_id, event_type, payload, source,
+                 correlation_id, causation_id, level, user_visible,
+                 notification_kind, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    ev.aggregate_type,
+                    ev.aggregate_id,
+                    ev.event_type,
+                    _json(ev.payload),
+                    ev.source.value,
+                    ev.correlation_id,
+                    ev.causation_id,
+                    ev.level,
+                    int(ev.user_visible),
+                    ev.notification_kind,
+                    ev.created_at,
+                ),
+            )
+            if cur.lastrowid is None:  # pragma: no cover - sqlite always sets it
+                raise RuntimeError("INSERT INTO events returned no rowid")
+            seqs.append(int(cur.lastrowid))
+        return seqs
+
+    def write_task(self, task: Task) -> None:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO tasks
+            (id, aggregate_type, aggregate_id, state, verifier_id, verifier_locked,
+             depends_on, attempt, checkpoint, result, supersedes,
+             created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                task.id,
+                "task",
+                task.objective_id,
+                task.state.value,
+                task.verifier_id,
+                int(task.verifier_locked),
+                _json(task.depends_on),
+                task.attempt,
+                _json(task.checkpoint),
+                _json(task.result),
+                task.supersedes,
+                task.created_at,
+                task.updated_at,
+            ),
+        )
+
+    def write_objective(self, objective: Objective) -> None:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO objectives
+            (id, intent_text, plan_ref, constraints, budgets, completion_criteria,
+             created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                objective.id,
+                objective.intent_text,
+                objective.plan_ref,
+                _json(objective.constraints),
+                _json(objective.budgets),
+                _json(objective.completion_criteria),
+                objective.created_at,
+                objective.updated_at,
+            ),
+        )
+
+    def write_plan(self, plan: Plan) -> None:
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO plans
+            (id, objective_id, steps, verifier_binding, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                plan.id,
+                plan.objective_id,
+                _json([asdict(s) for s in plan.steps]),
+                _json(plan.verifier_binding),
+                plan.created_at,
+                plan.updated_at,
+            ),
+        )
+
+    def write_action(self, action: ActionRecord) -> None:
+        conn = self._require_conn()
+        intent = action.intent
+        evidence = action.evidence
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO action_records
+            (id, task_id, capability_id, capability_version, args_hash, args_redacted,
+             target, precondition, limits, status, exit_code, hashes, counts,
+             artifact_id, postcondition, snapshot_id, reconcile_method, reconciled_from,
+             created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                action.id,
+                action.task_id,
+                intent.capability_id if intent else None,
+                intent.capability_version if intent else None,
+                intent.args_hash if intent else None,
+                _json(intent.args_redacted) if intent else None,
+                intent.target if intent else None,
+                _json(intent.precondition) if intent else None,
+                _json(intent.limits) if intent else None,
+                action.status.value,
+                evidence.exit_code if evidence else None,
+                _json(evidence.hashes) if evidence else None,
+                _json(evidence.counts) if evidence else None,
+                evidence.artifact_id if evidence else None,
+                _json(evidence.postcondition) if evidence else None,
+                action.snapshot_id,
+                action.reconcile_method,
+                action.reconciled_from,
+                action.created_at,
+                action.updated_at,
+            ),
+        )
+
+    def write_snapshot(
+        self,
+        aggregate_id: str,
+        snapshot_type: str,
+        payload: dict[str, object],
+        created_at: str,
+        expires_at: str | None = None,
+        id: str | None = None,
+    ) -> str:
+        conn = self._require_conn()
+        from orion.shared.ids import new_snapshot_id
+
+        snap_id = id or new_snapshot_id()
+        conn.execute(
+            """
+            INSERT INTO snapshots (id, aggregate_id, snapshot_type, payload, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (snap_id, aggregate_id, snapshot_type, _json(payload), created_at, expires_at),
+        )
+        return snap_id
+
+    def integrity_check(self) -> str:
+        return integrity_check(self._require_conn())
+
+
+def _json(obj: object) -> str:
+    return json.dumps(obj, separators=(",", ":"), sort_keys=True)

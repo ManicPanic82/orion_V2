@@ -1,6 +1,6 @@
 # Phase 0 Spike A — model import and hardware benchmark
 
-**Status:** harness added; measurements pending execution on the target Windows host.  
+**Status:** stock baseline measured; Heretic import + template contract pending. Gate NOT PASSED — see `gate-results.json`.  
 **Scope:** model artifact integrity, text-only import, GPU pinning, context/KV/quantisation sweep, latency/throughput/VRAM, and SQLite version evidence.
 
 ## Important constraints
@@ -107,4 +107,4 @@ Store raw JSON result files under `phase0/results/` and a human-reviewed summary
 - At least 90% correct capability selection.
 - SQLite runtime version at least 3.51.3.
 
-**Current status: NOT RUN.** No benchmark result or gate pass is claimed by this commit.
+**Current status: NOT PASSED.** Stock `qwen3.5:4b` baseline measured (see `stock-qwen35-4b-results.json`); Heretic import, GPU-pin capture, template contract and Spike B eval still pending. Per-criterion evidence lives in `gate-results.json`. No gate pass is claimed.

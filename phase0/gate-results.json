@@ -1,0 +1,81 @@
+{
+  "suite": "orion.phase0.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-12",
+  "overall": "NOT_PASSED",
+  "note": "Phase 0 gate evidence record (ADR-003). No criterion is marked passed on assertion alone; each row cites its evidence file or the missing run that must produce it. The gate fails until every row passes, and failure changes model/quant/context/scope BEFORE any task engine work (PLAN.md Phase 0).",
+  "criteria": [
+    {
+      "id": "gpu_1660_execution",
+      "requirement": "Stable GPU execution on the GTX 1660 by UUID; no silent CPU fallback (GTX 980 is display-only under driver 560.94 / CC 5.2)",
+      "status": "PENDING_EVIDENCE",
+      "evidence": "phase0/stock-qwen35-4b-results.json records gpu_initial with GTX 1660 (GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7) at 5502 MiB used, but cuda_visible_devices is RECORD_MANUALLY (unrecorded) and no ollama ps capture during generation exists yet."
+    },
+    {
+      "id": "context_8192",
+      "requirement": "At least 8192 context on the single 6 GB GPU",
+      "status": "STOCK_BASELINE_MEASURED",
+      "evidence": "Stock qwen3.5:4b completed num_ctx=8192 (5 warm repeats, mean 17.12 tok/s). num_ctx=16384 and 32768 returned HTTP 500. Heretic Q4_K_M/Q5_K_M sweep not yet run."
+    },
+    {
+      "id": "throughput_10_tok_s",
+      "requirement": "At least 10 generated tokens/second warm",
+      "status": "STOCK_BASELINE_MEASURED",
+      "evidence": "Stock qwen3.5:4b warm means: 4096 -> 18.96 tok/s, 8192 -> 17.12 tok/s (n=5 each). Heretic numbers pending import."
+    },
+    {
+      "id": "first_token_2k_prompt",
+      "requirement": "First streamed piece at or below 3 s for the 2k-token prompt gate test",
+      "status": "NOT_RUN",
+      "evidence": "Current harness prompt is a smoke prompt, not the final 2k-token gate prompt (phase0/README.md section 5). Warm first_piece_s values were null in the stock run."
+    },
+    {
+      "id": "tool_call_valid_rate",
+      "requirement": "At least 95% valid tool calls with one repair (template contract)",
+      "status": "NOT_RUN",
+      "evidence": "Template-contract test not yet executed (phase0/README.md section 5). Requires exact Orion tool schema against Heretic and stock."
+    },
+    {
+      "id": "correct_capability_rate",
+      "requirement": "At least 90% correct capability selection",
+      "status": "NOT_RUN",
+      "evidence": "20-case Spike B eval (Heretic vs stock, identical cases) not yet run."
+    },
+    {
+      "id": "sqlite_version",
+      "requirement": "SQLite runtime at least 3.51.3 (WAL-reset corruption fix), asserted at bootstrap/CI/packaging",
+      "status": "FAILED_ON_HOST_RUNTIME",
+      "evidence": "Host runtimes measured 2026-12-12: Python 3.11.9 -> SQLite 3.45.1; Python 3.12.10 -> SQLite 3.49.1. Both below the floor. The resident bootstrap fails closed (require_sqlite_version); packaging must bundle a verified sqlite3.dll >= 3.51.3 (or pinned pysqlite3-binary) per ADR-006/028. Recorded in phase0/stock-qwen35-4b-results.json as sqlite_version 3.45.1."
+    },
+    {
+      "id": "heretic_import",
+      "requirement": "Heretic Q4_K_M imported text-only from local shards (mmproj excluded), SHA-256 per shard + blob digest + HF revision recorded, pinned by digest (ADR-001)",
+      "status": "NOT_RUN",
+      "evidence": "mradermacher/Qwen3.5-4B-heretic-GGUF shard download/hash/import not yet executed on this host. Modelfile wildcard form specified in phase0/README.md section 2."
+    }
+  ],
+  "runs": [
+    {
+      "model": "qwen3.5:4b",
+      "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+      "quantization": "Q4_K_M",
+      "ollama_version": "0.40.21",
+      "results_file": "phase0/stock-qwen35-4b-results.json",
+      "kv_cache_type": "RECORD_MANUALLY (not recorded in run)",
+      "cases": [
+        {"num_ctx": 4096, "outcome": "completed", "warm_mean_tokens_per_second": 18.96, "warm_repeats": 5},
+        {"num_ctx": 8192, "outcome": "completed", "warm_mean_tokens_per_second": 17.12, "warm_repeats": 5},
+        {"num_ctx": 16384, "outcome": "error", "error": "HTTP Error 500: Internal Server Error"},
+        {"num_ctx": 32768, "outcome": "error", "error": "HTTP Error 500: Internal Server Error"}
+      ]
+    }
+  ],
+  "next_actions": [
+    "Import Heretic Q4_K_M text-only; record shard SHA-256s, HF revision, blob digest (ADR-001).",
+    "Pin CUDA_VISIBLE_DEVICES to the GTX 1660 UUID in the Ollama server environment; restart; capture ollama ps + nvidia-smi during generation.",
+    "Record OLLAMA_KV_CACHE_TYPE per run; sweep f16/q8_0 x {4k,8k,16k,32k} x {Q4_K_M,Q5_K_M}.",
+    "Run the template-contract test (tool schema, one repair, stop/cancellation, stop-token leakage) on Heretic and stock.",
+    "Bundle verified sqlite3 >= 3.51.3 in packaging; re-record runtime version at bootstrap.",
+    "Run Spike B 20-case eval Heretic vs stock; update this file per criterion."
+  ]
+}
