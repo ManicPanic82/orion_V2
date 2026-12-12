@@ -1,0 +1,487 @@
+{
+  "schema_version": 1,
+  "suite": "orion.phase0.spike_a",
+  "started_at": "2026-12-12T22:30:47.663693+00:00",
+  "host": "Windows-10-10.0.19045-SP0",
+  "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "ollama_base_url": "http://127.0.0.1:11435",
+  "ollama_version": {
+    "version": "0.40.21"
+  },
+  "model": "orion-heretic-q4km:latest",
+  "model_metadata": {
+    "name": "orion-heretic-q4km:latest",
+    "model": "orion-heretic-q4km:latest",
+    "modified_at": "2026-12-12T22:29:00.8999965Z",
+    "size": 2707514837,
+    "digest": "3c5cee81c3190f96c840a944dfb908206d33cec0a86edc6d3cb0aeb62aebdedc",
+    "details": {
+      "parent_model": "Qwen3.5-4B-heretic.Q4_K_M.gguf",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+        "qwen35"
+      ],
+      "parameter_size": "4.2B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 2560,
+      "runner": "llamacpp"
+    },
+    "capabilities": [
+      "tools",
+      "thinking",
+      "completion"
+    ]
+  },
+  "kv_cache_type": "RECORD_MANUALLY: OLLAMA_KV_CACHE_TYPE at Ollama server startup",
+  "cuda_visible_devices": "RECORD_MANUALLY: process environment of Ollama server",
+  "gpu_initial": [
+    {
+      "index": "0",
+      "name": "NVIDIA GeForce GTX 1660",
+      "uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+      "memory_used_mib": "3658",
+      "memory_total_mib": "6144",
+      "utilization_pct": "3"
+    },
+    {
+      "index": "1",
+      "name": "NVIDIA GeForce GTX 980",
+      "uuid": "GPU-8634321e-61cb-9467-af9b-558461bc1075",
+      "memory_used_mib": "11",
+      "memory_total_mib": "4096",
+      "utilization_pct": "0"
+    }
+  ],
+  "sqlite_version": "3.45.1",
+  "cases": [
+    {
+      "model": "orion-heretic-q4km:latest",
+      "num_ctx": 4096,
+      "num_predict": 256,
+      "cold": {
+        "first_piece_s": 10.351603799994336,
+        "client_elapsed_s": 15.53714649999165,
+        "load_s": 10.1066472,
+        "prompt_tokens": 40,
+        "prompt_eval_s": 0.241432,
+        "generated_tokens": 256,
+        "generation_s": 5.184148,
+        "tokens_per_second": 49.38130624357174,
+        "done_reason": "length"
+      },
+      "warmup": {
+        "first_piece_s": 5.302621499984525,
+        "client_elapsed_s": 10.5154901999922,
+        "load_s": 5.0519139,
+        "prompt_tokens": 40,
+        "prompt_eval_s": 0.246411,
+        "generated_tokens": 256,
+        "generation_s": 5.211174,
+        "tokens_per_second": 49.12520671925367,
+        "done_reason": "length"
+      },
+      "warm": [
+        {
+          "first_piece_s": 0.09459849999984726,
+          "client_elapsed_s": 5.276665800018236,
+          "load_s": 0.00904,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.059173,
+          "generated_tokens": 256,
+          "generation_s": 5.180537,
+          "tokens_per_second": 49.41572659359445,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.09431089999270625,
+          "client_elapsed_s": 5.285844300000463,
+          "load_s": 0.0057544,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.061028,
+          "generated_tokens": 256,
+          "generation_s": 5.189976,
+          "tokens_per_second": 49.325854300675,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.0675356000137981,
+          "client_elapsed_s": 5.248778200009838,
+          "load_s": 0.0049123,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.059153,
+          "generated_tokens": 256,
+          "generation_s": 5.179854,
+          "tokens_per_second": 49.42224240297121,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.06788630000664853,
+          "client_elapsed_s": 5.254081999999471,
+          "load_s": 0.0059325,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.058745,
+          "generated_tokens": 256,
+          "generation_s": 5.184404,
+          "tokens_per_second": 49.37886785057646,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.0728561999858357,
+          "client_elapsed_s": 5.254182500008028,
+          "load_s": 0.0047927,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.064666,
+          "generated_tokens": 256,
+          "generation_s": 5.179807,
+          "tokens_per_second": 49.42269084543111,
+          "done_reason": "length"
+        }
+      ],
+      "gpu_before": [
+        {
+          "index": "0",
+          "name": "NVIDIA GeForce GTX 1660",
+          "uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+          "memory_used_mib": "3397",
+          "memory_total_mib": "6144",
+          "utilization_pct": "96"
+        },
+        {
+          "index": "1",
+          "name": "NVIDIA GeForce GTX 980",
+          "uuid": "GPU-8634321e-61cb-9467-af9b-558461bc1075",
+          "memory_used_mib": "11",
+          "memory_total_mib": "4096",
+          "utilization_pct": "0"
+        }
+      ]
+    },
+    {
+      "model": "orion-heretic-q4km:latest",
+      "num_ctx": 8192,
+      "num_predict": 256,
+      "cold": {
+        "first_piece_s": 10.252662100014277,
+        "client_elapsed_s": 15.439254700002493,
+        "load_s": 10.0051025,
+        "prompt_tokens": 40,
+        "prompt_eval_s": 0.244029,
+        "generated_tokens": 256,
+        "generation_s": 5.185011,
+        "tokens_per_second": 49.373087154492055,
+        "done_reason": "length"
+      },
+      "warmup": {
+        "first_piece_s": 5.4234227999986615,
+        "client_elapsed_s": 10.626760000013746,
+        "load_s": 5.1261293,
+        "prompt_tokens": 40,
+        "prompt_eval_s": 0.29389,
+        "generated_tokens": 256,
+        "generation_s": 5.201751,
+        "tokens_per_second": 49.214197296256586,
+        "done_reason": "length"
+      },
+      "warm": [
+        {
+          "first_piece_s": 0.08308149999356829,
+          "client_elapsed_s": 5.270243799983291,
+          "load_s": 0.0045713,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.056274,
+          "generated_tokens": 256,
+          "generation_s": 5.185434,
+          "tokens_per_second": 49.36905956184189,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.0858441999880597,
+          "client_elapsed_s": 5.274937399983173,
+          "load_s": 0.0046407,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.059872,
+          "generated_tokens": 256,
+          "generation_s": 5.187314,
+          "tokens_per_second": 49.35116709726845,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.08461939997505397,
+          "client_elapsed_s": 5.279863599978853,
+          "load_s": 0.0053026,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.059942,
+          "generated_tokens": 256,
+          "generation_s": 5.193205,
+          "tokens_per_second": 49.295184765477195,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.08527239999966696,
+          "client_elapsed_s": 5.274314199981745,
+          "load_s": 0.0051493,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.061185,
+          "generated_tokens": 256,
+          "generation_s": 5.187545,
+          "tokens_per_second": 49.34896950291515,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.07655410000006668,
+          "client_elapsed_s": 5.269691800000146,
+          "load_s": 0.0047286,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.068014,
+          "generated_tokens": 256,
+          "generation_s": 5.191393,
+          "tokens_per_second": 49.312390720563826,
+          "done_reason": "length"
+        }
+      ],
+      "gpu_before": [
+        {
+          "index": "0",
+          "name": "NVIDIA GeForce GTX 1660",
+          "uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+          "memory_used_mib": "3611",
+          "memory_total_mib": "6144",
+          "utilization_pct": "96"
+        },
+        {
+          "index": "1",
+          "name": "NVIDIA GeForce GTX 980",
+          "uuid": "GPU-8634321e-61cb-9467-af9b-558461bc1075",
+          "memory_used_mib": "11",
+          "memory_total_mib": "4096",
+          "utilization_pct": "0"
+        }
+      ]
+    },
+    {
+      "model": "orion-heretic-q4km:latest",
+      "num_ctx": 16384,
+      "num_predict": 256,
+      "cold": {
+        "first_piece_s": 9.958116199995857,
+        "client_elapsed_s": 15.15463780000573,
+        "load_s": 9.7083215,
+        "prompt_tokens": 40,
+        "prompt_eval_s": 0.245501,
+        "generated_tokens": 256,
+        "generation_s": 5.195197,
+        "tokens_per_second": 49.27628345951077,
+        "done_reason": "length"
+      },
+      "warmup": {
+        "first_piece_s": 5.637865700002294,
+        "client_elapsed_s": 10.829429600009462,
+        "load_s": 5.3519676,
+        "prompt_tokens": 40,
+        "prompt_eval_s": 0.270207,
+        "generated_tokens": 256,
+        "generation_s": 5.190068,
+        "tokens_per_second": 49.32497994245933,
+        "done_reason": "length"
+      },
+      "warm": [
+        {
+          "first_piece_s": 0.1095735999988392,
+          "client_elapsed_s": 5.319206499989377,
+          "load_s": 0.005128,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.057829,
+          "generated_tokens": 256,
+          "generation_s": 5.207264,
+          "tokens_per_second": 49.16209356775458,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.09135060000699013,
+          "client_elapsed_s": 5.287076299980981,
+          "load_s": 0.0050576,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.060822,
+          "generated_tokens": 256,
+          "generation_s": 5.193958,
+          "tokens_per_second": 49.288038139700014,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.07078080001519993,
+          "client_elapsed_s": 5.258725599996978,
+          "load_s": 0.0039985,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.062448,
+          "generated_tokens": 256,
+          "generation_s": 5.185369,
+          "tokens_per_second": 49.36967841632872,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.08924709999701008,
+          "client_elapsed_s": 5.274969299993245,
+          "load_s": 0.004908,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.061827,
+          "generated_tokens": 256,
+          "generation_s": 5.184428,
+          "tokens_per_second": 49.37863926357932,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.09107890000450425,
+          "client_elapsed_s": 5.280781700013904,
+          "load_s": 0.0047381,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.060534,
+          "generated_tokens": 256,
+          "generation_s": 5.188084,
+          "tokens_per_second": 49.343842543798445,
+          "done_reason": "length"
+        }
+      ],
+      "gpu_before": [
+        {
+          "index": "0",
+          "name": "NVIDIA GeForce GTX 1660",
+          "uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+          "memory_used_mib": "3793",
+          "memory_total_mib": "6144",
+          "utilization_pct": "94"
+        },
+        {
+          "index": "1",
+          "name": "NVIDIA GeForce GTX 980",
+          "uuid": "GPU-8634321e-61cb-9467-af9b-558461bc1075",
+          "memory_used_mib": "11",
+          "memory_total_mib": "4096",
+          "utilization_pct": "0"
+        }
+      ]
+    },
+    {
+      "model": "orion-heretic-q4km:latest",
+      "num_ctx": 32768,
+      "num_predict": 256,
+      "cold": {
+        "first_piece_s": 10.117508900002576,
+        "client_elapsed_s": 15.30807719999575,
+        "load_s": 9.8725298,
+        "prompt_tokens": 40,
+        "prompt_eval_s": 0.241599,
+        "generated_tokens": 256,
+        "generation_s": 5.188119,
+        "tokens_per_second": 49.343509661208614,
+        "done_reason": "length"
+      },
+      "warmup": {
+        "first_piece_s": 5.561180299991975,
+        "client_elapsed_s": 10.782594199990854,
+        "load_s": 5.3101524,
+        "prompt_tokens": 40,
+        "prompt_eval_s": 0.247067,
+        "generated_tokens": 256,
+        "generation_s": 5.219608,
+        "tokens_per_second": 49.045828728900716,
+        "done_reason": "length"
+      },
+      "warm": [
+        {
+          "first_piece_s": 0.10214730000006966,
+          "client_elapsed_s": 5.2916799999948125,
+          "load_s": 0.0053687,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.057595,
+          "generated_tokens": 256,
+          "generation_s": 5.187951,
+          "tokens_per_second": 49.34510753860243,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.06793560000369325,
+          "client_elapsed_s": 5.262294700019993,
+          "load_s": 0.0051669,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.059412,
+          "generated_tokens": 256,
+          "generation_s": 5.192623,
+          "tokens_per_second": 49.30070987244789,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.06946670002071187,
+          "client_elapsed_s": 5.2589502000191715,
+          "load_s": 0.005832,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.060007,
+          "generated_tokens": 256,
+          "generation_s": 5.187887,
+          "tokens_per_second": 49.345716281021545,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.08204280000063591,
+          "client_elapsed_s": 5.272536599979503,
+          "load_s": 0.0048981,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.060518,
+          "generated_tokens": 256,
+          "generation_s": 5.188959,
+          "tokens_per_second": 49.33552182624685,
+          "done_reason": "length"
+        },
+        {
+          "first_piece_s": 0.06874639997840859,
+          "client_elapsed_s": 5.276619399985066,
+          "load_s": 0.0064995,
+          "prompt_tokens": 40,
+          "prompt_eval_s": 0.059281,
+          "generated_tokens": 256,
+          "generation_s": 5.206521,
+          "tokens_per_second": 49.16910927661676,
+          "done_reason": "length"
+        }
+      ],
+      "gpu_before": [
+        {
+          "index": "0",
+          "name": "NVIDIA GeForce GTX 1660",
+          "uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+          "memory_used_mib": "4321",
+          "memory_total_mib": "6144",
+          "utilization_pct": "96"
+        },
+        {
+          "index": "1",
+          "name": "NVIDIA GeForce GTX 980",
+          "uuid": "GPU-8634321e-61cb-9467-af9b-558461bc1075",
+          "memory_used_mib": "11",
+          "memory_total_mib": "4096",
+          "utilization_pct": "0"
+        }
+      ]
+    }
+  ],
+  "finished_at": "2026-12-12T22:34:17.739269+00:00",
+  "gpu_final": [
+    {
+      "index": "0",
+      "name": "NVIDIA GeForce GTX 1660",
+      "uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+      "memory_used_mib": "4321",
+      "memory_total_mib": "6144",
+      "utilization_pct": "96"
+    },
+    {
+      "index": "1",
+      "name": "NVIDIA GeForce GTX 980",
+      "uuid": "GPU-8634321e-61cb-9467-af9b-558461bc1075",
+      "memory_used_mib": "11",
+      "memory_total_mib": "4096",
+      "utilization_pct": "0"
+    }
+  ]
+}

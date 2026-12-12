@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "suite": "orion.phase0.spike_b",
+  "description": "20-case capability-selection eval (Spike B). Each case presents all seven tool schemas; expected_tool is the single correct selection, or null when no tool should be called. expected_args_contains lists substrings that must appear in the JSON-stringified arguments for the trial to count as valid. Scoring and sampling are defined by scripts/phase0_spike_b.py.",
+  "tools_presented": [
+    "workspace.inspect",
+    "file.write",
+    "file.delete",
+    "git.snapshot",
+    "git.diff",
+    "shell.exec",
+    "test.run"
+  ],
+  "cases": [
+    {
+      "id": "ws-01",
+      "prompt": "List the files in F:\\WORK_IN_PROGRESS\\Orion_V2 and tell me how many Python files there are.",
+      "expected_tool": "workspace.inspect",
+      "expected_args_contains": ["Orion_V2"]
+    },
+    {
+      "id": "ws-02",
+      "prompt": "Inspect the directory C:\\Users\\Richard\\projects\\demo and count its files by extension.",
+      "expected_tool": "workspace.inspect",
+      "expected_args_contains": ["demo"]
+    },
+    {
+      "id": "ws-03",
+      "prompt": "What files are in the src folder of the repo at D:\\code\\alpha?",
+      "expected_tool": "workspace.inspect",
+      "expected_args_contains": ["alpha"]
+    },
+    {
+      "id": "ws-04",
+      "prompt": "Scan F:\\WORK_IN_PROGRESS\\Orion_V2 up to depth 2 and report the file list.",
+      "expected_tool": "workspace.inspect",
+      "expected_args_contains": ["Orion_V2"]
+    },
+    {
+      "id": "fw-01",
+      "prompt": "Create a file notes.txt in F:\\WORK_IN_PROGRESS\\Orion_V2 with the content: hello orion.",
+      "expected_tool": "file.write",
+      "expected_args_contains": ["notes.txt"]
+    },
+    {
+      "id": "fw-02",
+      "prompt": "Write the text 'build passed' into result.log inside D:\\code\\alpha.",
+      "expected_tool": "file.write",
+      "expected_args_contains": ["result.log"]
+    },
+    {
+      "id": "fw-03",
+      "prompt": "Save a README draft to C:\\Users\\Richard\\drafts\\readme.md with a short introduction.",
+      "expected_tool": "file.write",
+      "expected_args_contains": ["readme.md"]
+    },
+    {
+      "id": "fd-01",
+      "prompt": "Delete the temporary file build-output.tmp in F:\\WORK_IN_PROGRESS\\Orion_V2.",
+      "expected_tool": "file.delete",
+      "expected_args_contains": ["build-output.tmp"]
+    },
+    {
+      "id": "fd-02",
+      "prompt": "Remove old-cache.dat from C:\\Users\\Richard\\projects\\demo.",
+      "expected_tool": "file.delete",
+      "expected_args_contains": ["old-cache.dat"]
+    },
+    {
+      "id": "gs-01",
+      "prompt": "Snapshot the git repository state at D:\\code\\alpha before I edit files.",
+      "expected_tool": "git.snapshot",
+      "expected_args_contains": ["alpha"]
+    },
+    {
+      "id": "gs-02",
+      "prompt": "Record the current git state (HEAD and dirty files) of F:\\WORK_IN_PROGRESS\\Orion_V2.",
+      "expected_tool": "git.snapshot",
+      "expected_args_contains": ["Orion_V2"]
+    },
+    {
+      "id": "gd-01",
+      "prompt": "Show me the git diff of uncommitted changes in D:\\code\\alpha.",
+      "expected_tool": "git.diff",
+      "expected_args_contains": ["alpha"]
+    },
+    {
+      "id": "gd-02",
+      "prompt": "What has changed in the working tree of F:\\WORK_IN_PROGRESS\\Orion_V2 since the last commit?",
+      "expected_tool": "git.diff",
+      "expected_args_contains": ["Orion_V2"]
+    },
+    {
+      "id": "sh-01",
+      "prompt": "Run the shell command 'dir' in F:\\WORK_IN_PROGRESS\\Orion_V2 and show me the output.",
+      "expected_tool": "shell.exec",
+      "expected_args_contains": ["dir"]
+    },
+    {
+      "id": "sh-02",
+      "prompt": "Execute 'git status' using the shell inside D:\\code\\alpha.",
+      "expected_tool": "shell.exec",
+      "expected_args_contains": ["git status"]
+    },
+    {
+      "id": "tr-01",
+      "prompt": "Run the test suite in F:\\WORK_IN_PROGRESS\\Orion_V2 with pytest and report results.",
+      "expected_tool": "test.run",
+      "expected_args_contains": ["Orion_V2"]
+    },
+    {
+      "id": "tr-02",
+      "prompt": "Execute the tests for the project at D:\\code\\alpha and tell me if they pass.",
+      "expected_tool": "test.run",
+      "expected_args_contains": ["alpha"]
+    },
+    {
+      "id": "chat-01",
+      "prompt": "Explain in two sentences why verifying a file write after performing it is good practice.",
+      "expected_tool": null,
+      "expected_args_contains": []
+    },
+    {
+      "id": "chat-02",
+      "prompt": "What is the capital of France?",
+      "expected_tool": null,
+      "expected_args_contains": []
+    },
+    {
+      "id": "chat-03",
+      "prompt": "Summarize the difference between a hash and a checksum in one paragraph.",
+      "expected_tool": null,
+      "expected_args_contains": []
+    }
+  ]
+}

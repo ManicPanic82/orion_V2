@@ -1,0 +1,280 @@
+{
+  "schema_version": 1,
+  "suite": "orion.phase0.template_contract",
+  "started_at": "2026-12-12T22:47:04.752017+00:00",
+  "host": "Windows-10-10.0.19045-SP0",
+  "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "ollama_base_url": "http://127.0.0.1:11435",
+  "ollama_version": {
+    "version": "0.40.21"
+  },
+  "settings": {
+    "temperature": 0,
+    "num_ctx": 8192,
+    "repeats": 5
+  },
+  "tool_schema": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "max_depth": {
+        "type": "integer",
+        "default": 3
+      }
+    },
+    "required": [
+      "path"
+    ]
+  },
+  "models": {
+    "orion-heretic-q4km:latest": {
+      "tool_trials": {
+        "model": "orion-heretic-q4km:latest",
+        "repeats": 5,
+        "valid_first": 5,
+        "valid_after_one_repair": 5,
+        "valid_first_rate": 1.0,
+        "valid_after_one_repair_rate": 1.0,
+        "stop_token_leaks": 0,
+        "trials": [
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "mz05NCW4st5DdNbRssMbSkIJ7DcvymJd",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          },
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "8yxUHBtD1L4kvaA6HsPZg1BR4cKAszAj",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          },
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "oNJeA7OG5LMk3rFjD1VB30FPKhy2obJk",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          },
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "Jc1t46KqOP5dFcZPzErEpXsT7JAakDco",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          },
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "acZVEqOASDGVcSAmbZOl0NbAKKLpPUHe",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          }
+        ]
+      },
+      "cancellation": {
+        "model": "orion-heretic-q4km:latest",
+        "chunks_before_abort": 3,
+        "abort_elapsed_s": 0.25408949999837205,
+        "server_healthy_after_abort": true,
+        "health_error": null
+      },
+      "first_token_2k": {
+        "model": "orion-heretic-q4km:latest",
+        "prompt_chars": 8095,
+        "prompt_eval_count": 1753,
+        "first_piece_s": 7.254305399983423,
+        "at_or_below_3s": false,
+        "done_reason": "length"
+      }
+    },
+    "qwen3.5:4b": {
+      "tool_trials": {
+        "model": "qwen3.5:4b",
+        "repeats": 5,
+        "valid_first": 5,
+        "valid_after_one_repair": 5,
+        "valid_first_rate": 1.0,
+        "valid_after_one_repair_rate": 1.0,
+        "stop_token_leaks": 0,
+        "trials": [
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "call_cdqzzuqu",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          },
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "call_67d89mwc",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          },
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "call_qb1xk66u",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          },
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "call_k1rqhop7",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          },
+          {
+            "first_valid": true,
+            "first_reason": "ok",
+            "tool_calls": [
+              {
+                "id": "call_7hizqh0n",
+                "function": {
+                  "index": 0,
+                  "name": "workspace.inspect",
+                  "arguments": {
+                    "path": "F:\\WORK_IN_PROGRESS\\Orion_V2",
+                    "max_depth": 3
+                  }
+                }
+              }
+            ],
+            "done_reason": "stop",
+            "stop_token_leak": false
+          }
+        ]
+      },
+      "cancellation": {
+        "model": "qwen3.5:4b",
+        "chunks_before_abort": 3,
+        "abort_elapsed_s": 0.258338299987372,
+        "server_healthy_after_abort": true,
+        "health_error": null
+      },
+      "first_token_2k": {
+        "model": "qwen3.5:4b",
+        "prompt_chars": 8095,
+        "prompt_eval_count": 1753,
+        "first_piece_s": 7.206899699987844,
+        "at_or_below_3s": false,
+        "done_reason": "length"
+      }
+    }
+  },
+  "finished_at": "2026-12-12T22:48:33.922466+00:00"
+}

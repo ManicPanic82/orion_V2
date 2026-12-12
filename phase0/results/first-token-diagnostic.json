@@ -1,0 +1,20 @@
+{
+  "recorded_at": "2026-12-12",
+  "purpose": "Supplementary diagnosis of the first_token_2k_prompt gate criterion after the template-contract measurement (primary evidence: template-contract-q8_0.json). Distinct ~2k-token prompts per run to avoid Ollama prefix-cache hits, model=orion-heretic-q4km:latest, temperature 0, num_ctx 8192, dedicated pinned instance http://127.0.0.1:11435 (KV=q8_0).",
+  "contract_primary": {
+    "file": "phase0/results/template-contract-q8_0.json",
+    "heretic_q4km": {"prompt_eval_count": 1753, "first_piece_s": 7.254, "mode": "default thinking (no think param)"},
+    "stock_qwen35_4b": {"prompt_eval_count": 1753, "first_piece_s": 7.207, "mode": "default thinking (no think param)"}
+  },
+  "distinct_prompt_runs": [
+    {"think": true, "num_predict": 512, "prompt_eval_count": 1904, "prompt_eval_duration_s": 7.86, "first_piece_s": 7.895, "first_content_s": null, "note": "thinking consumed the 512-token budget; no content piece emitted"},
+    {"think": true, "num_predict": 512, "prompt_eval_count": 2390, "prompt_eval_duration_s": 9.93, "first_piece_s": 9.983, "first_content_s": null, "note": "thinking consumed the 512-token budget; no content piece emitted"},
+    {"think": true, "num_predict": 512, "prompt_eval_count": 1654, "prompt_eval_duration_s": 6.81, "first_piece_s": 6.871, "first_content_s": null, "note": "thinking consumed the 512-token budget; no content piece emitted"},
+    {"think": false, "num_predict": 128, "prompt_eval_count": 1995, "prompt_eval_duration_s": 8.17, "first_piece_s": 8.222, "first_content_s": 8.222, "done_reason": "stop"},
+    {"think": false, "num_predict": 128, "prompt_eval_count": 2266, "prompt_eval_duration_s": 9.05, "first_piece_s": 9.092, "first_content_s": 9.092, "done_reason": "stop"}
+  ],
+  "excluded_observation": {
+    "description": "Repeating the identical contract prompt with think=true after a think=false run returned first_piece_s=0.079 — an Ollama prefix-cache hit on the identical prompt. Excluded as not comparable to an uncached 2k prompt."
+  },
+  "conclusion": "Prompt ingestion measured at roughly 240 tokens/s (1654-2390 token prompts in 6.8-9.9 s) in both thinking modes. The ≤3 s first-token criterion needs ≥~585 tokens/s prompt ingestion at 1753 tokens and fails as measured. Caveat: measured on the live desktop host with other processes resident on the GTX 1660 (incl. BlueStacks; GPU util 88% at diagnostic end), which may depress prompt-eval throughput; a quiet-host re-measure is a recommended sensitivity check, not a basis to mark the criterion passed."
+}

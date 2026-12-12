@@ -1,57 +1,57 @@
 {
   "suite": "orion.phase0.gate",
-  "schema_version": 1,
+  "schema_version": 2,
   "recorded_at": "2026-12-12",
   "overall": "NOT_PASSED",
-  "note": "Phase 0 gate evidence record (ADR-003). No criterion is marked passed on assertion alone; each row cites its evidence file or the missing run that must produce it. The gate fails until every row passes, and failure changes model/quant/context/scope BEFORE any task engine work (PLAN.md Phase 0).",
+  "note": "Phase 0 gate evidence record (ADR-003). Spike A + Spike B executed 2026-12-12 on the target host via a dedicated pinned Ollama instance (http://127.0.0.1:11435, CUDA_VISIBLE_DEVICES=<GTX 1660 UUID>); the main Ollama service on 11434 was left untouched. Six of eight criteria pass on measured evidence. The gate still FAILS overall on two criteria, recorded honestly below: first_token_2k_prompt (measured ~7.2 s vs ≤3 s required) and sqlite_version (host runtimes below the 3.51.3 floor; packaging bundle still pending). Per PLAN.md, gate failure changes model/quant/context/scope BEFORE task-engine work; no criterion is waived silently.",
   "criteria": [
     {
       "id": "gpu_1660_execution",
-      "requirement": "Stable GPU execution on the GTX 1660 by UUID; no silent CPU fallback (GTX 980 is display-only under driver 560.94 / CC 5.2)",
-      "status": "PENDING_EVIDENCE",
-      "evidence": "phase0/stock-qwen35-4b-results.json records gpu_initial with GTX 1660 (GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7) at 5502 MiB used, but cuda_visible_devices is RECORD_MANUALLY (unrecorded) and no ollama ps capture during generation exists yet."
+      "requirement": "Stable GPU execution on the GTX 1660 by UUID; no silent CPU fallback (GTX 980 is display-only)",
+      "status": "PASSED",
+      "evidence": "phase0/results/gpu-pin-and-import-evidence.json: dedicated instance launched with CUDA_VISIBLE_DEVICES=GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7; ollama ps during generation reported '100% GPU', llamacpp runner, model resident on the 1660; nvidia-smi showed the 1660 rising 502 -> 3614 MiB under load while the GTX 980 stayed at 11 MiB before and after; llama-server.exe listed under the 1660 UUID only in query-compute-apps. No CPU fallback. Driver on host is now 572.83 (ADR-001's 560.94 note is superseded); CUDA_VISIBLE_DEVICES pin also set permanently at User scope."
     },
     {
       "id": "context_8192",
       "requirement": "At least 8192 context on the single 6 GB GPU",
-      "status": "STOCK_BASELINE_MEASURED",
-      "evidence": "Stock qwen3.5:4b completed num_ctx=8192 (5 warm repeats, mean 17.12 tok/s). num_ctx=16384 and 32768 returned HTTP 500. Heretic Q4_K_M/Q5_K_M sweep not yet run."
+      "status": "PASSED",
+      "evidence": "Heretic sweep (phase0/results/heretic-q4km-f16.json, heretic-q4km-q8_0.json, heretic-q5km-f16.json, heretic-q5km-q8_0.json): both quants completed num_ctx 4096/8192/16384/32768 under both KV types with no HTTP 500 / OOM (contrast the pre-pin stock baseline). Production pick Q4_K_M + KV q8_0 is validated at 32768, four times the gate floor; gate configuration uses 8192."
     },
     {
       "id": "throughput_10_tok_s",
       "requirement": "At least 10 generated tokens/second warm",
-      "status": "STOCK_BASELINE_MEASURED",
-      "evidence": "Stock qwen3.5:4b warm means: 4096 -> 18.96 tok/s, 8192 -> 17.12 tok/s (n=5 each). Heretic numbers pending import."
+      "status": "PASSED",
+      "evidence": "Warm means (n=5 per cell): Heretic Q4_K_M 49.2-49.4 tok/s at every context under both KV types; Q5_K_M 43.9-44.1 tok/s (f16 at 32768 dipped to 37.97). Both quants exceed the 10 tok/s floor by >4x on the pinned 1660."
     },
     {
       "id": "first_token_2k_prompt",
       "requirement": "First streamed piece at or below 3 s for the 2k-token prompt gate test",
-      "status": "NOT_RUN",
-      "evidence": "Current harness prompt is a smoke prompt, not the final 2k-token gate prompt (phase0/README.md section 5). Warm first_piece_s values were null in the stock run."
+      "status": "FAILED_MEASURED",
+      "evidence": "Template contract (phase0/results/template-contract-q8_0.json, ~1753-token prompt, temp 0, ctx 8192): Heretic first_piece_s=7.254, stock=7.207 — both >3 s. Supplementary distinct-prompt diagnostic (phase0/results/first-token-diagnostic.json): prompt ingestion ~240 tokens/s in both thinking modes (1654-2390 tokens in 6.8-9.9 s; think=false first piece 8.2/9.1 s). A 0.079 s repeat was an identical-prompt prefix-cache hit and is excluded. Measured on the live desktop with other processes on the 1660 (incl. BlueStacks), so a quiet-host re-measure is a legitimate sensitivity check — but as measured on the target host in its normal state, the criterion fails."
     },
     {
       "id": "tool_call_valid_rate",
       "requirement": "At least 95% valid tool calls with one repair (template contract)",
-      "status": "NOT_RUN",
-      "evidence": "Template-contract test not yet executed (phase0/README.md section 5). Requires exact Orion tool schema against Heretic and stock."
+      "status": "PASSED",
+      "evidence": "phase0/results/template-contract-q8_0.json: 5/5 first-try valid tool calls against the exact workspace.inspect schema for BOTH Heretic Q4_K_M and stock (100% ≥ 95%); stop-token leakage 0 in all trials; cancellation test: stream aborted after 3 chunks (~0.25 s), server healthy immediately after (both models). Because every first call was already valid, the live one-repair branch was not exercised; the repair-once/fail-closed logic itself is unit-tested (tests/unit/test_cognitive.py)."
     },
     {
       "id": "correct_capability_rate",
       "requirement": "At least 90% correct capability selection",
-      "status": "NOT_RUN",
-      "evidence": "20-case Spike B eval (Heretic vs stock, identical cases) not yet run."
+      "status": "PASSED",
+      "evidence": "Spike B (phase0/results/spike-b-q4-vs-stock.json; cases frozen in eval_cases/phase0_spike_b_cases.json): 20 cases x 5 repeats, temp 0, think=false, ctx 8192 — Heretic Q4_K_M 100/100 correct (100%) and 100/100 argument-valid; stock qwen3.5:4b also 100/100 / 100/100. Heretic shows no capability-selection regression vs stock."
     },
     {
       "id": "sqlite_version",
       "requirement": "SQLite runtime at least 3.51.3 (WAL-reset corruption fix), asserted at bootstrap/CI/packaging",
       "status": "FAILED_ON_HOST_RUNTIME",
-      "evidence": "Host runtimes measured 2026-12-12: Python 3.11.9 -> SQLite 3.45.1; Python 3.12.10 -> SQLite 3.49.1. Both below the floor. The resident bootstrap fails closed (require_sqlite_version); packaging must bundle a verified sqlite3.dll >= 3.51.3 (or pinned pysqlite3-binary) per ADR-006/028. Recorded in phase0/stock-qwen35-4b-results.json as sqlite_version 3.45.1."
+      "evidence": "Unchanged: Python 3.11.9 -> SQLite 3.45.1, Python 3.12.10 -> 3.49.1 (both < 3.51.3); no newer Python installed on host (py -0p shows only 3.11/3.12). resident fails closed via require_sqlite_version. Packaging must bundle a verified sqlite3.dll >= 3.51.3 (or pinned pysqlite3-binary) per ADR-006/028 — still pending (Spike C packaging)."
     },
     {
       "id": "heretic_import",
-      "requirement": "Heretic Q4_K_M imported text-only from local shards (mmproj excluded), SHA-256 per shard + blob digest + HF revision recorded, pinned by digest (ADR-001)",
-      "status": "NOT_RUN",
-      "evidence": "mradermacher/Qwen3.5-4B-heretic-GGUF shard download/hash/import not yet executed on this host. Modelfile wildcard form specified in phase0/README.md section 2."
+      "requirement": "Heretic imported text-only from local shards (mmproj excluded), SHA-256 per shard + blob digest + HF revision recorded, pinned by digest (ADR-001)",
+      "status": "PASSED",
+      "evidence": "phase0/results/gpu-pin-and-import-evidence.json: mradermacher/Qwen3.5-4B-heretic-GGUF @ rev 4f2a13aa8e005270e8799d43e712daf14c592bd3; Q4_K_M (2707514720 B) SHA-256 c053dcec1473e31e361dd93e8cddcdc052b521d7d9f6086e4e6f38b657047b38 and Q5_K_M (3108758880 B) a4ecef554cca0cc34617149d4764a9774e6d66186e9ed9c65d7498a17f7ccd97 — both Get-FileHash values match the HF LFS digests, and ollama create reported 'using existing layer sha256:<same>'; tags orion-heretic-q4km (manifest 3c5cee81…) / orion-heretic-q5km (7ff5142e…); template source gguf_chat_template (tools+thinking+completion, no vision); mmproj files excluded. Files live outside the repo (E:\\Output_Folder\\Orion\\models\\heretic-q{4,5}); weights are not committed."
     }
   ],
   "runs": [
@@ -62,20 +62,86 @@
       "ollama_version": "0.40.21",
       "results_file": "phase0/stock-qwen35-4b-results.json",
       "kv_cache_type": "RECORD_MANUALLY (not recorded in run)",
+      "note": "PRE-PIN baseline (unpinned main service): 4096 -> 18.96 tok/s, 8192 -> 17.12 tok/s, 16384/32768 HTTP 500. Superseded for GPU/context/throughput purposes by the pinned Heretic sweep; stock was re-measured pinned only for tool-call and first-token behaviour (template contract). Do not cite the 500s as pinned-hardware limits.",
       "cases": [
         {"num_ctx": 4096, "outcome": "completed", "warm_mean_tokens_per_second": 18.96, "warm_repeats": 5},
         {"num_ctx": 8192, "outcome": "completed", "warm_mean_tokens_per_second": 17.12, "warm_repeats": 5},
         {"num_ctx": 16384, "outcome": "error", "error": "HTTP Error 500: Internal Server Error"},
         {"num_ctx": 32768, "outcome": "error", "error": "HTTP Error 500: Internal Server Error"}
       ]
+    },
+    {
+      "model": "orion-heretic-q4km:latest",
+      "quantization": "Q4_K_M",
+      "hf_revision": "4f2a13aa8e005270e8799d43e712daf14c592bd3",
+      "gguf_sha256": "c053dcec1473e31e361dd93e8cddcdc052b521d7d9f6086e4e6f38b657047b38",
+      "ollama_manifest_digest": "3c5cee81c3190f96c840a944dfb908206d33cec0a86edc6d3cb0aeb62aebdedc",
+      "results_files": [
+        "phase0/results/heretic-q4km-f16.json",
+        "phase0/results/heretic-q4km-q8_0.json"
+      ],
+      "kv_note": "Result-file names encode the server-startup OLLAMA_KV_CACHE_TYPE for each run (f16 instance launched first, then restarted with q8_0); the harness records the KV field as manual evidence — see gpu-pin-and-import-evidence.json for the launch method.",
+      "cases": [
+        {"kv_cache_type": "f16", "num_ctx": 4096, "outcome": "completed", "warm_mean_tokens_per_second": 49.39, "warm_repeats": 5},
+        {"kv_cache_type": "f16", "num_ctx": 8192, "outcome": "completed", "warm_mean_tokens_per_second": 49.34, "warm_repeats": 5},
+        {"kv_cache_type": "f16", "num_ctx": 16384, "outcome": "completed", "warm_mean_tokens_per_second": 49.31, "warm_repeats": 5},
+        {"kv_cache_type": "f16", "num_ctx": 32768, "outcome": "completed", "warm_mean_tokens_per_second": 49.3, "warm_repeats": 5},
+        {"kv_cache_type": "q8_0", "num_ctx": 4096, "outcome": "completed", "warm_mean_tokens_per_second": 49.31, "warm_repeats": 5},
+        {"kv_cache_type": "q8_0", "num_ctx": 8192, "outcome": "completed", "warm_mean_tokens_per_second": 49.31, "warm_repeats": 5},
+        {"kv_cache_type": "q8_0", "num_ctx": 16384, "outcome": "completed", "warm_mean_tokens_per_second": 49.25, "warm_repeats": 5},
+        {"kv_cache_type": "q8_0", "num_ctx": 32768, "outcome": "completed", "warm_mean_tokens_per_second": 49.2, "warm_repeats": 5}
+      ]
+    },
+    {
+      "model": "orion-heretic-q5km:latest",
+      "quantization": "Q5_K_M",
+      "hf_revision": "4f2a13aa8e005270e8799d43e712daf14c592bd3",
+      "gguf_sha256": "a4ecef554cca0cc34617149d4764a9774e6d66186e9ed9c65d7498a17f7ccd97",
+      "ollama_manifest_digest": "7ff5142e36a8bc0473cd5fba01bb0d12f1fbb245998ea5e5860849f0077d25ef",
+      "results_files": [
+        "phase0/results/heretic-q5km-f16.json",
+        "phase0/results/heretic-q5km-q8_0.json"
+      ],
+      "kv_note": "Same KV-by-server-restart method as Q4_K_M above.",
+      "cases": [
+        {"kv_cache_type": "f16", "num_ctx": 4096, "outcome": "completed", "warm_mean_tokens_per_second": 44.1, "warm_repeats": 5},
+        {"kv_cache_type": "f16", "num_ctx": 8192, "outcome": "completed", "warm_mean_tokens_per_second": 44.06, "warm_repeats": 5},
+        {"kv_cache_type": "f16", "num_ctx": 16384, "outcome": "completed", "warm_mean_tokens_per_second": 43.93, "warm_repeats": 5},
+        {"kv_cache_type": "f16", "num_ctx": 32768, "outcome": "completed", "warm_mean_tokens_per_second": 37.97, "warm_repeats": 5},
+        {"kv_cache_type": "q8_0", "num_ctx": 4096, "outcome": "completed", "warm_mean_tokens_per_second": 43.94, "warm_repeats": 5},
+        {"kv_cache_type": "q8_0", "num_ctx": 8192, "outcome": "completed", "warm_mean_tokens_per_second": 43.95, "warm_repeats": 5},
+        {"kv_cache_type": "q8_0", "num_ctx": 16384, "outcome": "completed", "warm_mean_tokens_per_second": 43.94, "warm_repeats": 5},
+        {"kv_cache_type": "q8_0", "num_ctx": 32768, "outcome": "completed", "warm_mean_tokens_per_second": 43.98, "warm_repeats": 5}
+      ]
+    },
+    {
+      "suite": "orion.phase0.template_contract",
+      "results_file": "phase0/results/template-contract-q8_0.json",
+      "settings": {"temperature": 0, "num_ctx": 8192, "repeats": 5, "kv_cache_type": "q8_0 (server startup)"},
+      "summary": "Heretic Q4_K_M and stock qwen3.5:4b: valid_first 5/5 each, valid_after_one_repair 5/5, stop_token_leaks 0, cancellation healthy=true (abort ~0.25 s). first_token_2k: Heretic 7.254 s / stock 7.207 s (both fail ≤3 s; see first-token-diagnostic.json)."
+    },
+    {
+      "suite": "orion.phase0.spike_b",
+      "results_file": "phase0/results/spike-b-q4-vs-stock.json",
+      "cases_file": "eval_cases/phase0_spike_b_cases.json",
+      "settings": {"temperature": 0, "think": false, "num_ctx": 8192, "num_predict": 256, "repeats": 5, "case_count": 20},
+      "summary": "Heretic Q4_K_M correct 100/100 (100%), valid 100/100; stock qwen3.5:4b correct 100/100, valid 100/100."
+    },
+    {
+      "suite": "orion.phase0.first_token_diagnostic",
+      "results_file": "phase0/results/first-token-diagnostic.json",
+      "summary": "Distinct ~2k prompts: prompt ingestion ~240 tok/s both modes; think=false first piece 8.2/9.1 s; identical-prompt repeat 0.079 s excluded as prefix-cache hit."
     }
   ],
+  "recommendation": {
+    "production_model_config": "orion-heretic-q4km (Heretic Q4_K_M, digest-pinned), OLLAMA_KV_CACHE_TYPE=q8_0, num_ctx=8192 (validated to 32768), temperature 0 for tool/planning calls. Rationale: Q4_K_M q8_0 matches f16 throughput (49.3 tok/s) with half the KV footprint and full 32k stability; Q5_K_M is slower (43.9 tok/s) with no measured quality advantage in Spike B/template trials (only Q4 was eval'd) — revisit only if a future eval shows a Q5 quality gain.",
+    "gate_decision_needed": "first_token_2k_prompt is the only model/hardware criterion that fails. Options for the gate review (PLAN.md: change model/quant/context/scope BEFORE task engine): (a) re-measure on a quiet GPU (close BlueStacks etc.) as a sensitivity check before any model change; (b) renegotiate the criterion to reflect prompt-ingestion physics at ~240 tok/s uncached (e.g. ≤3 s for ≤700-token uncached prompts, with the 2k figure recorded as informational and mitigated by prefix caching/streaming UX); or (c) evaluate a smaller/faster model. Do not mark PASSED without new evidence."
+  },
   "next_actions": [
-    "Import Heretic Q4_K_M text-only; record shard SHA-256s, HF revision, blob digest (ADR-001).",
-    "Pin CUDA_VISIBLE_DEVICES to the GTX 1660 UUID in the Ollama server environment; restart; capture ollama ps + nvidia-smi during generation.",
-    "Record OLLAMA_KV_CACHE_TYPE per run; sweep f16/q8_0 x {4k,8k,16k,32k} x {Q4_K_M,Q5_K_M}.",
-    "Run the template-contract test (tool schema, one repair, stop/cancellation, stop-token leakage) on Heretic and stock.",
-    "Bundle verified sqlite3 >= 3.51.3 in packaging; re-record runtime version at bootstrap.",
-    "Run Spike B 20-case eval Heretic vs stock; update this file per criterion."
+    "Gate review decision on first_token_2k_prompt (see recommendation.gate_decision_needed); optionally re-measure first-token on a quiet GPU first.",
+    "Bundle verified sqlite3 >= 3.51.3 in packaging (Spike C / ADR-006/028); re-record runtime version at bootstrap.",
+    "Spike C: resident + PySide6 window over custom-DACL pipe, PyInstaller one-folder (packaging must carry the SQLite floor fix).",
+    "Decide ADR-011 licence before R1 (unchanged blocker).",
+    "Stop the dedicated benchmark instance on 127.0.0.1:11435 when no longer needed (main service on 11434 untouched); the User-scope CUDA_VISIBLE_DEVICES pin remains for future launches."
   ]
 }

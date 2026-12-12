@@ -1,6 +1,6 @@
 # Phase 0 Spike A — model import and hardware benchmark
 
-**Status:** stock baseline measured; Heretic import + template contract pending. Gate NOT PASSED — see `gate-results.json`.  
+**Status:** Spike A + Spike B executed 2026-12-12 (Heretic Q4_K_M/Q5_K_M imported, GPU pin verified, full sweep, template contract, 20-case eval — raw results in `results/`). Gate still NOT PASSED on two criteria: first-token ≤3 s @2k (measured ~7.2 s) and SQLite ≥3.51.3 (host runtimes below floor; packaging bundle pending). See `gate-results.json`.  
 **Scope:** model artifact integrity, text-only import, GPU pinning, context/KV/quantisation sweep, latency/throughput/VRAM, and SQLite version evidence.
 
 ## Important constraints
@@ -35,11 +35,13 @@ Download the exact `mradermacher/Qwen3.5-4B-heretic-GGUF` Q4_K_M shard set from 
 Get-ChildItem "E:\Output_Folder\Orion\models\heretic-q4" -File -Filter "*.gguf" | Get-FileHash -Algorithm SHA256
 ```
 
-Create a Modelfile in that folder. Its `FROM` line must match the actual Q4_K_M shard naming convention, for example the plan's wildcard form:
+Create a Modelfile in that folder. Its `FROM` line must match the actual downloaded filename. As of HF revision `4f2a13aa8e005270e8799d43e712daf14c592bd3` the text weights are single (non-split) files named with a dot before the quantisation, e.g.:
 
 ```text
-FROM ./Qwen3.5-4B-heretic-Q4_K_M-*.gguf
+FROM ./Qwen3.5-4B-heretic.Q4_K_M.gguf
 ```
+
+(Repo copies of these Modelfiles live in `phase0/modelfiles/`.) The `mmproj` projector files in the same repo (`Qwen3.5-4B-heretic.mmproj-*.gguf`) must NOT be downloaded or referenced — this spike is text-only.
 
 Import with a unique tag and verify it appears:
 
@@ -107,4 +109,4 @@ Store raw JSON result files under `phase0/results/` and a human-reviewed summary
 - At least 90% correct capability selection.
 - SQLite runtime version at least 3.51.3.
 
-**Current status: NOT PASSED.** Stock `qwen3.5:4b` baseline measured (see `stock-qwen35-4b-results.json`); Heretic import, GPU-pin capture, template contract and Spike B eval still pending. Per-criterion evidence lives in `gate-results.json`. No gate pass is claimed.
+**Current status: NOT PASSED.** Spike A + Spike B executed 2026-12-12: Heretic Q4_K_M recommended (KV `q8_0`, 8192 ctx; validated to 32768 at ~49 tok/s), GPU pin verified by UUID, template contract 5/5 first-try valid (both models, 0 stop-token leaks, cancellation healthy), Spike B 100/100 correct+valid (both models). Two criteria still fail: first streamed piece ≤3 s for the ~2k-token prompt (measured 7.25 s Heretic / 7.21 s stock; ~240 tok/s prompt ingestion — see `results/first-token-diagnostic.json`) and SQLite ≥3.51.3 on host runtimes (packaging bundle pending). Per-criterion evidence lives in `gate-results.json`. No gate pass is claimed; a gate-review decision on the first-token criterion is required before task-engine work.

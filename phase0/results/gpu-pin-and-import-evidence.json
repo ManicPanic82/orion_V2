@@ -1,0 +1,50 @@
+{
+  "recorded_at": "2026-12-12",
+  "method": "Dedicated benchmark Ollama instance (ollama serve, pid from phase0 run) on http://127.0.0.1:11435 with process env CUDA_VISIBLE_DEVICES=<GTX 1660 UUID>, OLLAMA_KV_CACHE_TYPE=f16, OLLAMA_NO_CLOUD=1, OLLAMA_MODELS=E:\\OllamaModels (shared store). The user's main Ollama service (port 11434) was left running untouched; the permanent User-scope CUDA_VISIBLE_DEVICES pin was also set so future service launches are pinned.",
+  "gpu_target": {
+    "name": "NVIDIA GeForce GTX 1660",
+    "uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+    "memory_total_mib": 6144,
+    "driver_version": "572.83"
+  },
+  "gpu_excluded": {
+    "name": "NVIDIA GeForce GTX 980",
+    "uuid": "GPU-8634321e-61cb-9467-af9b-558461bc1075",
+    "memory_used_mib_before_and_after": 11,
+    "note": "980 memory did not change while the 1660 rose 502 -> 3614 MiB under load."
+  },
+  "verification": {
+    "command": "POST /api/generate model=orion-heretic-q4km num_ctx=8192 keep_alive=10m, then ollama ps + nvidia-smi",
+    "ollama_ps": "orion-heretic-q4km:latest  SIZE 3.2 GB  PROCESSOR 100% GPU  CONTEXT 8192  RUNNER llamacpp",
+    "nvidia_smi_compute_apps": "llama-server.exe listed under the GTX 1660 UUID only",
+    "load_duration_s": 4.11,
+    "conclusion": "100% GPU execution on the GTX 1660 by UUID; no CPU fallback; GTX 980 untouched. VRAM is not pooled."
+  },
+  "models_imported": {
+    "hf_repo": "mradermacher/Qwen3.5-4B-heretic-GGUF",
+    "hf_revision": "4f2a13aa8e005270e8799d43e712daf14c592bd3",
+    "license": "apache-2.0",
+    "q4km": {
+      "file": "Qwen3.5-4B-heretic.Q4_K_M.gguf",
+      "bytes": 2707514720,
+      "sha256": "c053dcec1473e31e361dd93e8cddcdc052b521d7d9f6086e4e6f38b657047b38",
+      "ollama_tag": "orion-heretic-q4km",
+      "ollama_manifest_digest": "3c5cee81c3190f96c840a944dfb908206d33cec0a86edc6d3cb0aeb62aebdedc",
+      "local_dir": "E:\\Output_Folder\\Orion\\models\\heretic-q4"
+    },
+    "q5km": {
+      "file": "Qwen3.5-4B-heretic.Q5_K_M.gguf",
+      "bytes": 3108758880,
+      "sha256": "a4ecef554cca0cc34617149d4764a9774e6d66186e9ed9c65d7498a17f7ccd97",
+      "ollama_tag": "orion-heretic-q5km",
+      "ollama_manifest_digest": "7ff5142e36a8bc0473cd5fba01bb0d12f1fbb245998ea5e5860849f0077d25ef",
+      "local_dir": "E:\\Output_Folder\\Orion\\models\\heretic-q5"
+    },
+    "mmproj_excluded": [
+      "Qwen3.5-4B-heretic.mmproj-f16.gguf",
+      "Qwen3.5-4B-heretic.mmproj-Q8_0.gguf"
+    ],
+    "sha256_verification": "Get-FileHash SHA256 of both downloaded files matches the HF LFS sha256 values from the repo API exactly; Ollama create reported 'using existing layer sha256:<same>' for both.",
+    "template_source": "gguf_chat_template (from GGUF metadata; capabilities tools+thinking+completion, no vision)"
+  }
+}
