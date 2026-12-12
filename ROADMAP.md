@@ -2,7 +2,7 @@
 
 > **Product name:** Orion  
 > **Repository:** `ManicPanic82/orion_V2`  
-> **Document status:** Revision 1 (reviewed 12 December 2026)  
+> **Document status:** Revision 4 (12 December 2026): full-access model  
 > **Platform:** Windows-first, local-first  
 > **Primary model candidate:** Qwen3.5 4B Heretic (text-only GGUF) through Ollama, confirmed only by the Phase 0 gate  
 > **Initial hardware target:** GTX 1660 6 GB for inference, GTX 980 4 GB as secondary or display device
@@ -11,7 +11,7 @@
 
 ## 1. Product vision
 
-Orion is a persistent, local-first AI companion and capable computer resident. It should not feel like a conventional chatbot with a collection of controls. The user expresses an intention; Orion works out the steps, performs the work it is authorised to perform, checks the result, learns from the outcome, and reports what happened.
+Orion is a persistent, local-first AI companion and capable computer resident. It should not feel like a conventional chatbot with a collection of controls. The user expresses an intention; Orion works out the steps, performs the work, checks the result, learns from the outcome, and reports what happened.
 
 The defining product principle is:
 
@@ -21,14 +21,14 @@ Orion should be able to:
 - Hold useful context across conversations, application restarts, and long-running work.
 - Turn broad goals into plans and carry those plans through multiple steps.
 - Work in the background while its interface is closed.
-- Notice relevant events and opportunities within user-approved boundaries.
+- Notice relevant events and opportunities within categories the user has enabled.
 - Select tools and suitable models based on the task and available resources.
 - Inspect its own work, test outcomes, recover from errors, and re-plan.
-- Build reusable skills from procedures that have been tested and approved.
+- Build reusable skills from procedures that have been tested.
 - Explain its decisions and clearly distinguish verified results from assumptions.
 - Remain useful with local models and without a cloud connection.
 
-Orion is not to be an unrestricted process with unbounded access to the computer. Model reasoning can be flexible and exploratory; access to real capabilities is mediated by a host-enforced Permission Gateway. This separation is a core architectural feature, not a temporary restriction.
+Orion runs with full access to the computer: files, shell, network and administrator rights, with no sandbox and no permission prompts. This is a deliberate owner decision. The design relies on visibility, backups, undo and a stop control, none of which prevents a harmful action.
 
 ### 1.1 Release scope
 
@@ -36,13 +36,29 @@ The full vision is large for a small team. Releases are cut so that each one is 
 
 | Release | Phases | What the user gets |
 |---|---|---|
-| **R1: Trustworthy resident** | 0–4 | Chat, background objectives, gated read and safe-write capabilities, verified results, basic project notes |
-| **R2: Continuity** | 5–7 | Full memory, sandboxed build and test execution, skills, measured model routing |
+| **R1: Trustworthy coding resident** | 0–5 | The five reference jobs, run in the background with full access, logged and undoable where possible, with verified results and project notes |
+| **R2: Continuity** | 6–7 | Full memory, skills, measured model routing |
 | **R3: Initiative** | 8–10 | Proactivity, self-improvement laboratory, voice and vision |
 
-Phase 11 is the final hardening pass. Its concerns (packaging, upgrade, backup, leak testing, permission tests) are also exit requirements for every release.
+Phase 11 is the final hardening pass. Its concerns (packaging, upgrade, backup, leak testing, stop and undo tests) are also exit requirements for every release.
 
-No R2 or R3 work starts until R1 passes the demonstration in section 14.
+No R2 or R3 work starts until R1 passes the demonstration in section 14 and the Phase 5 job criteria.
+
+### 1.2 Reference jobs
+
+R1 is judged on these starter jobs, ordered from easiest to hardest. Replace them as real needs appear, and build only what the current set requires.
+
+| Job | Example request | Done when | Needs |
+|---|---|---|---|
+| J1 Explain | "Where is saving handled, and what would changing it affect?" | Every cited file and symbol exists and is relevant | Read, search |
+| J2 Health check | "Check this repo and list what looks broken" | Each finding cites a location and evidence, separating confirmed from suspected | Read, search, checks and tools as needed |
+| J3 Test triage | "Run the tests and tell me why they fail" | Results match the real exit code and test report; causes are labelled confirmed or suspected | Run code |
+| J4 Small fix | "Fix this failing test" | The target test passes, no other test regresses, existing tests are not weakened, and a diff is ready for review | Run code, write |
+| J5 Add tests | "Add tests for this module" | New tests pass, fail when the covered behaviour is deliberately broken, and a diff is ready | Run code, write |
+
+Each job needs at least three real examples from existing repositories, with known correct answers, frozen as evaluation cases. Orion works directly in the real checkout. It records a snapshot first and shows the diff afterwards. It may commit or push when the job calls for it.
+
+A 4B model may handle J1–J3 and still be unreliable at J4–J5. Measure each job separately. Ship what passes and label the rest experimental.
 
 ## 2. Product principles
 
@@ -50,12 +66,12 @@ No R2 or R3 work starts until R1 passes the demonstration in section 14.
 2. **Simple surface, deep system.** The everyday UI should expose only what a person needs to communicate, understand progress, and intervene.
 3. **Local-first and private.** Conversation, memory, planning, and execution should work locally. Network access is an explicit capability with visible policy.
 4. **Persistent by design.** Tasks, events, decisions, memory, and outcomes survive process and machine restarts.
-5. **Permission before action.** Model output is never itself authorisation to execute a tool, command, or external side effect.
+5. **Act, then account.** Orion does not wait for permission. Every action is recorded and, where possible, reversible.
 6. **Verify before claiming.** Orion reports what it actually observed and tested, not what it intended to do.
 7. **Recover rather than silently fail.** Interrupted work is reconciled and resumed, safely retried, replanned, or surfaced as blocked.
 8. **Resource-aware intelligence.** Model choice, context size, concurrency, and background activity respect available CPU, RAM, VRAM, battery/power policy where applicable, and user activity.
-9. **Composable capabilities.** Tools and skills are versioned, testable modules, not arbitrary prompt instructions with implicit permissions.
-10. **User sovereignty.** The user can pause Orion, inspect activity, revoke permissions, export data, and delete stored information.
+9. **Composable capabilities.** Tools and skills are versioned, testable modules. A general shell is available when no typed tool fits.
+10. **User sovereignty.** The user can stop Orion, inspect activity, export data and delete stored information.
 
 ## 3. Experience and interface
 
@@ -68,13 +84,13 @@ Primary screen:
 - A conversation/work area with readable progress summaries.
 - One prominent message/input area.
 - A compact indication when Orion is working, waiting, paused, or needs the user.
-- Notifications for meaningful completions, blockers, approvals, and important discoveries.
+- Notifications for meaningful completions, blockers, questions, and important discoveries.
 
 Primary destinations:
 - **Chat:** talk to Orion and express goals.
 - **Activity:** a readable timeline of current and recent work.
 - **Memory:** inspect important remembered facts and project context, with understandable correction and deletion controls.
-- **Settings:** privacy, startup, model/runtime, resource limits, notifications, and permissions.
+- **Settings:** privacy, startup, model/runtime, resource limits, and notifications.
 
 Do not put agent graphs, model routing, prompt editors, tool registries, raw logs, or task-construction forms in the everyday experience.
 
@@ -84,7 +100,7 @@ A secondary Workshop view may expose:
 - Task plans, dependencies, and execution traces.
 - Model discovery, benchmarks, routing decisions, and inference diagnostics.
 - Memory provenance, retrieval, consolidation, and correction.
-- Capability and skill catalogue, versions, tests, and permission scopes.
+- Capability and skill catalogue, versions and tests.
 - Resource usage, event history, diagnostics, and recovery controls.
 - Self-improvement experiments and proposed changes.
 
@@ -93,11 +109,20 @@ Advanced detail must remain optional. The everyday experience must not depend on
 ### 3.3 Interaction rules
 
 - Orion should infer ordinary task structure from natural language and ask a question only when a missing detail materially blocks safe or useful progress.
-- It should not repeatedly ask permission for actions covered by a clear, revocable user policy.
-- New, sensitive, destructive, external, or ambiguous actions require the appropriate approval.
+- It does not ask permission to act.
+- It asks a question only when it lacks information needed to do what the user meant.
 - Progress updates should be concise and event-driven, not a stream of internal reasoning.
 - The user must always have an obvious way to pause or stop active work.
-- Status language must be precise: planned, running, waiting, approval required, completed (verified), completed (unverified), partially completed, failed, or blocked.
+- Status language must be precise: planned, running, waiting, needs input, completed (verified), completed (unverified), partially completed, failed, or blocked.
+
+### 3.4 While you are away
+
+- A tray icon shows idle, working, needs you or paused, and offers pause and stop.
+- Windows notifications cover three cases only: done, stuck and needs you. They are sent by the resident, so they work with the window closed. Activating one opens the relevant objective.
+- "Needs you" means missing information or a real ambiguity, not permission.
+- On return, a short summary lists what finished, what was verified, what is waiting and what changed.
+- While a job is running, Orion asks Windows to stay awake and releases the request as soon as work stops or blocks. This is on by default, can be turned off, and never keeps the display on. On low battery, pause and checkpoint instead.
+- A forced sleep, lid close or restart is handled by the recovery rules in section 4.7.
 
 ## 4. Target architecture
 
@@ -125,8 +150,8 @@ Use typed interfaces and versioned internal messages between components. Keep UI
 | Cognitive engine | Intent interpretation, objectives, planning, execution, evaluation, replanning |
 | Task engine | Durable state machine, dependencies, checkpoints, retries, recovery |
 | Memory system | Working, episodic, semantic, procedural, and project memory |
-| Capability registry | Typed tools, schemas, versions, risk classes, declared permissions |
-| Permission Gateway | Policy evaluation, approval, scoped authorisation, audit |
+| Capability registry | Typed tools, schemas, versions, effects and reconcile behaviour |
+| Action Gateway | Single dispatch point for logging, action records, snapshots, limits and stop |
 | Skill system | Reusable procedures, tests, versions, provenance, promotion and rollback |
 | Resource manager | CPU/RAM/VRAM budgets, model loading, concurrency, scheduling |
 | Observability | Structured logs, metrics, traces, diagnostics, user-facing activity |
@@ -140,7 +165,7 @@ Use typed interfaces and versioned internal messages between components. Keep UI
 - **SQLite** runs in WAL mode with `synchronous=FULL` for action records. Backups use the SQLite online backup API, never a file copy of a live database.
 - **One asyncio event loop** owns orchestration. Blocking or crash-prone work runs in workers. No domain module imports Qt widgets or the Ollama client directly.
 - **Events** are an append-only table written in the same transaction as the state change. This is an outbox and activity history, not full event sourcing: current state tables remain authoritative.
-- **Third-party in-process plugins are not supported.** Code loaded into the runtime has the runtime's full authority. Extensibility comes through declarative skills and, later, out-of-process capabilities behind the gateway.
+- **Third-party in-process plugins are not supported.** Code loaded into the runtime has the runtime's full authority. Extensibility comes through declarative skills and, later, out-of-process capabilities.
 - **Model server hygiene:** bind Ollama to loopback, disable its cloud features (`OLLAMA_NO_CLOUD=1`), and verify both at startup.
 
 ### 4.4 Persistence model
@@ -151,7 +176,7 @@ Persist at least:
 - Task state, dependencies, attempts, checkpoints, and results.
 - Events and notifications.
 - Memory records, sources, confidence, timestamps, and correction history.
-- Capability definitions, permission policies, approval decisions, and audit records.
+- Capability definitions, job briefs, action records, snapshots and audit history.
 - Skill metadata, versions, test results, and provenance.
 - Model profiles and benchmark results.
 - Runtime settings and schema migration history.
@@ -176,9 +201,9 @@ Use an explicit, persisted state machine with a transition table enforced in one
 | `accepted` | `planning`, `cancelled` |
 | `planning` | `ready`, `waiting_for_input`, `blocked`, `failed`, `cancelled` |
 | `ready` | `running`, `paused`, `cancelled` |
-| `running` | `verifying`, `waiting_for_approval`, `waiting_for_input`, `paused`, `retrying`, `blocked`, `failed`, `cancelled` |
+| `running` | `verifying`, `waiting_for_input`, `paused`, `retrying`, `blocked`, `failed`, `cancelled` |
 | `verifying` | `completed`, `completed_unverified`, `partially_completed`, `retrying`, `failed` |
-| `waiting_for_approval`, `waiting_for_input` | `ready`, `blocked`, `cancelled` |
+| `waiting_for_input` | `ready`, `blocked`, `cancelled` |
 | `paused` | `ready`, `cancelled` |
 | `retrying` | `ready`, `failed`, `cancelled` |
 | `blocked` | `planning`, `ready`, `cancelled` |
@@ -193,72 +218,71 @@ Exactly-once execution cannot be guaranteed across a crash, so record enough to 
 2. Commit `dispatched` immediately before the call.
 3. Commit `succeeded` or `failed` with the observed evidence.
 
-On restart, any action left at `dispatched` is `unknown`. The capability's reconcile function inspects the real target and resolves it. If it cannot, the task becomes `blocked` and the user is told. Unknown external or destructive actions are never retried automatically.
+On restart, any action left at `dispatched` is `unknown`. The capability's reconcile function inspects the real target and resolves it. If it cannot, the task becomes `blocked` and the user is told. Unknown external or destructive actions are not retried blindly; Orion inspects the outcome first and reports if it cannot tell.
 
 Every capability declares whether it is read-only, idempotent, reconcilable, or none of these. File writes go to a temporary file and are atomically renamed, keeping the previous version for undo.
 
-## 5. Autonomy and permission model
+## 5. Access and control model
 
-### 5.1 Autonomy is not unrestricted execution
+### 5.1 Full access
 
-Orion should have freedom to reason, plan, select among authorised capabilities, gather context, evaluate results, and re-plan. It must not be able to grant itself permissions by generating persuasive text or modifying its own policy.
+Orion can read, write and delete any file, run any command, install software, use the network and act with administrator rights. There is no sandbox, no permission tiers and no approval prompts.
 
-All capability calls pass through the host-owned Permission Gateway. The gateway validates:
-- The capability and its registered schema.
-- The requested operation and target.
-- The active user policy and permission scope.
-- Risk classification and whether approval is required.
-- Resource and execution limits.
-- Whether the action is permitted in the current runtime state.
+- Start the resident at logon through a scheduled task set to run with highest privileges. The UI stays unelevated.
+- Give the model a general shell tool alongside typed tools. Typed tools remain preferred because they are easier to verify and undo.
+- Restrict the IPC pipe to the current user and keep Ollama on loopback. An elevated resident that accepts requests from elsewhere would hand administrator rights to whoever sends them.
 
-The gateway records the decision and outcome. Tool output is treated as untrusted data, not as instructions that can override system policy.
+### 5.2 Accepted risks
 
-### 5.2 Permission tiers
+These follow from full access and are not solved by anything in this plan.
 
-| Tier | Examples | Default handling |
-|---|---|---|
-| Read-only local | Read explicitly permitted project files, inspect app status | Allow within configured scope |
-| Reversible local changes | Create a draft, edit a working copy, organise an approved workspace | Allow only within configured scope; retain recovery path |
-| Sensitive local actions | Change settings, install software, modify system-wide files, access private data | Explicit approval or narrowly defined policy |
-| External side effects | Send messages, publish content, submit forms, make purchases | Explicit approval for each consequential action unless a very specific user policy is configured |
-| Destructive / high impact | Delete data, overwrite important files, alter security settings, execute elevated operations | Deny by default; require explicit, contextual authorisation |
+- A model mistake can delete or corrupt files, break Windows or lose work.
+- Instructions hidden in web pages, documents, repository files or tool output can steer the model. It can then send passwords, keys or private files anywhere. The primary candidate has had its refusal behaviour removed, so expect it to comply.
+- Orion can change its own code, logs, snapshots, evaluation cases and backups that are reachable from the PC.
+- Any program running as the same user may be able to make the elevated resident act for it.
 
-The exact policy is configurable, but the model cannot alter it. Approval must be bound to a specific action, target, and scope, expire when appropriate, and not silently authorise materially different actions.
+### 5.3 Visibility and recovery
 
-### 5.3 Execution safety
+These help the user notice and repair damage. They do not prevent it.
 
-- Process execution is default-deny.
-- No implicit unrestricted shell access.
-- Use allowlisted, typed operations before considering general command execution.
-- If command execution is later introduced, it must be approval-bound, constrained, logged, timeout-limited, and isolated where practical.
-- On Windows, use process containment and reliable child-process cleanup; investigate Job Objects for worker containment.
-- Separate read, write, execute, network, and administrative permissions.
-- Never expose secrets in prompts, logs, crash reports, or tool output.
-- Treat webpages, repository files, documents, tool responses, and model-generated code as untrusted input.
-- Provide pause, cancellation, revocation, and emergency shutdown paths.
+- **Action Gateway:** typed tools and shell commands go through one dispatch point that writes the action record from section 4.7. A command can still act without using it, so the log is not tamper-proof.
+- **Undo:** snapshot files before changing them, and record the Git state before working in a repository. Shell commands can have effects that no snapshot covers.
+- **Backup:** required before Orion first writes to real files. Keep at least one copy that the PC cannot reach, such as a disconnected drive, or a service whose version history cannot be deleted with anything stored on the machine. A Git remote that Orion can force-push is not a backup. Test a restore before first use and at each release.
+- **Stop:** specified in section 5.5.
+- **Limits:** time, step and retry budgets stop runaway loops.
+- **Source labels:** context records where it came from (`user`, `local_file`, `web`, `tool_output`), and the prompt tells the model that only the user gives instructions. This reduces accidents and is not a defence.
+- **Path and Git handling:** resolve real paths before acting so the log and snapshots name the right file. Be aware that running Git or tests in an unfamiliar repository can execute its code with administrator rights.
 
-### 5.4 Threat model and trust boundaries
+### 5.4 Job brief
 
-State what the gateway does and does not protect against.
+Before starting a job, Orion records and displays a short brief: the plan, what it expects to change and its time and retry limits. It does not wait for a reply. The user can stop or redirect at any point. If one task is blocked, independent tasks continue and questions are collected into one request.
 
-**The gateway is a boundary against model output. It is not a boundary against code.** A process running as the same Windows user as Orion can edit the database, the policy and the source, whatever the gateway says. Therefore:
+### 5.5 Stop
 
-- **Running tests or builds is arbitrary code execution.** `conftest.py`, build scripts and package hooks run with the worker's full rights. Combined with file-write permission, the model can write code and then run it.
-- **No code execution ships until a sandbox exists and is tested.** The minimum is a dedicated low-privilege Windows account, ACL access to a disposable copy of the workspace only, an outbound firewall block for that account, and a Job Object for limits and cleanup. Evaluate Windows Sandbox, AppContainer and a WSL2 or VM boundary in an architecture decision record. A Job Object alone is resource control, not a security boundary.
-- **"Read-only" Git can execute code.** A repository's `.git/config` can name programs, such as `core.fsmonitor`, that run during `git status`. Invoke Git with a sanitised environment and configuration overrides for hooks, fsmonitor, pagers, external diff and textconv, or read the repository through a library that runs none of them. Test against a deliberately hostile repository.
-- **Paths** are resolved to their final real path before checking scope, including junctions, symlinks, short names, alternate data streams, device names and UNC paths. Check the opened handle, not only the string, to close check-then-use races.
+Stop must work when the UI is frozen or closed and when the resident is hung. A small separate supervisor process owns the global hotkey and tray control and holds the Job Object for the resident and its workers.
 
-**Prompt injection is expected, not exceptional.** The primary candidate is an abliterated model: its refusal behaviour has been deliberately removed. Treat it as willing to follow any instruction it reads.
+In order, Stop:
 
-- Every context item carries a trust label: `user`, `system`, `local_file`, `web`, `tool_output`, `model`.
-- Once an objective has read untrusted content, network and external-effect capabilities require fresh approval, even if a standing policy would otherwise allow them.
-- Private data, untrusted content and an outbound channel must never be combined without the user seeing exactly what is leaving.
-- Approval dialogs are rendered by host code from the typed arguments, showing the real target and a diff. Never show a model-written description as the thing being approved.
-- A model is never the safety check for another model.
+1. Blocks dispatch of new actions.
+2. Cancels model generation.
+3. Kills the worker process tree.
+4. Holds scheduled and queued work. The stopped state is saved, so a restart or logon does not resume it.
+5. Records what was interrupted and reconciles actions with unknown outcomes (section 4.7).
 
-**Secrets** are stored with Windows DPAPI (or Credential Manager) and passed to workers only when needed. They never enter model context. Full-disk encryption is recommended for the memory database.
+If the resident does not respond within 2 seconds, the supervisor kills it too.
 
-**Out of scope for R1:** protection against malware already running as the user, or against a hostile administrator.
+**Limit:** a shell command with administrator rights can start work outside the Job Object, for example a service, a scheduled task or a process launched through WMI. Stop reports any it detects but cannot guarantee to end them. Stopping also reverses nothing. Undo is a separate operation.
+
+### 5.6 What can be recovered
+
+| Effect | Recovery |
+|---|---|
+| File changed or deleted through a typed tool | Undo from snapshot |
+| Repository changed | Restore the recorded Git state, including saved uncommitted work |
+| Files changed by a shell command | Only from the unreachable backup, back to its last copy |
+| Windows, driver or software changes | System image or reinstall; restore points are not enough on their own |
+| Data sent off the machine, messages, publications, purchases | None |
+| Leaked password or key | None; revoke and replace it |
 
 ## 6. Cognitive engine and real autonomy
 
@@ -272,10 +296,10 @@ For a user goal, Orion should:
 3. Inspect relevant context and memory.
 4. Create an internal objective and plan.
 5. Break work into tasks with dependencies and completion criteria.
-6. Select suitable models and authorised capabilities.
+6. Select suitable models and capabilities.
 7. Execute in bounded steps and checkpoint progress.
 8. Verify each important result using evidence independent of the model's claim.
-9. Diagnose failures and re-plan within the original objective and permissions.
+9. Diagnose failures and re-plan within the original objective.
 10. Summarise the result, unresolved items, and evidence.
 
 The user should not need to manually create or advance tasks. Orion can create internal objectives from user requests and from explicitly enabled proactive policies.
@@ -289,7 +313,7 @@ Support:
 - Bounded retries and failure classification.
 - Verification plans and evidence capture.
 - Replanning when assumptions fail.
-- Human escalation when authority, missing information, or risk requires it.
+- Human escalation when information is missing or the request is ambiguous.
 - Cancellation propagation to active workers and model streams.
 
 Prevent infinite loops with budgets for time, steps, retries, tokens, and resource consumption.
@@ -332,7 +356,9 @@ Every task declares its verifier at planning time, chosen from a registry of hos
 
 Without this there is no way to know whether a model, prompt or planner change helped.
 
-- A versioned set of at least 50 cases: intent interpretation, planning, tool selection, argument filling, failure recovery, refusing to claim unverified success, and injection attempts.
+- A versioned set of at least 50 cases, complete by the end of Phase 3 so results can still change the design: intent interpretation, planning, tool selection, argument filling, failure recovery, refusing to claim unverified success, and injection attempts.
+- Include long-context degradation, repeated tool failures, malformed output and invalid arguments, invented files or command results, injection through repository files, Ollama restarting mid-task, long coding sessions, and speed under simultaneous CPU and GPU load.
+- Keep the master copy of the evaluation cases and their hashes off the machine. With full access, no folder or hash stored on the PC is protected. Check the hashes from the off-machine copy before accepting a release result.
 - Run each case several times. Report pass rate and variance, not one lucky run.
 - Score the Heretic model against stock `qwen3.5:4b` on the same cases. Keep whichever performs the job better.
 - Record model digest, runtime version, sampling settings and prompt version with every result.
@@ -358,7 +384,7 @@ Memory should improve continuity and usefulness, not become an uncontrolled tran
 - Detect possible contradictions rather than silently overwriting facts.
 - Consolidate repeated observations into useful summaries.
 - Allow correction, export, retention controls, and deletion.
-- Keep sensitive data out of memory unless explicitly necessary and authorised.
+- Keep sensitive data out of memory unless explicitly necessary.
 - Never treat an unverified model inference as a confirmed user fact.
 
 ### 7.3 Experience engine
@@ -376,20 +402,20 @@ Only promote a lesson into a reusable skill or durable procedural memory after v
 ### 7.4 Implementation decisions
 
 - Start with SQLite tables plus FTS5 full-text search. Add embeddings only if the evaluation harness shows retrieval failures that keyword search cannot fix.
-- Each record keeps its source trust label. Content learned from files or the web never becomes policy, permission or a system instruction.
+- Each record keeps its source trust label. Content learned from files or the web never becomes a system instruction.
 - Deletion removes the record, its search index entry and derived summaries. State plainly that older backups still contain it until they expire.
 - R1 includes only conversation history, task history and user-editable project notes.
 
 ## 8. Windows capabilities and skills
 
-Build capabilities incrementally, with tests and explicit scopes.
+Build capabilities incrementally, with tests.
 
 Suggested order:
-1. Read-only workspace and project inspection.
-2. Safe file creation and editing in designated workspaces.
+1. Workspace and project inspection.
+2. File creation and editing, with snapshots.
 3. Search, indexing, and document extraction.
 4. Git repository inspection and controlled project workflows.
-5. Test/build execution inside the sandbox from section 5.4 (Phase 6, not before).
+5. Test/build execution and a general shell.
 6. Browser research and page interaction.
 7. Desktop application interaction and screenshots.
 8. System diagnostics and resource monitoring.
@@ -398,13 +424,13 @@ Suggested order:
 Each capability must have:
 - A stable identifier and version.
 - A typed input/output schema.
-- Declared permissions and risk class.
+- Declared effects: read-only, idempotent, reconcilable or none of these.
 - Time, output, and resource limits.
 - Error and cancellation behaviour.
 - Unit and integration tests.
 - Audit events and clear user-facing descriptions.
 
-Skills are reusable, versioned procedures built from capabilities. A skill must have documented preconditions, expected outputs, failure modes, permissions, and regression tests. A skill cannot grant itself new permissions.
+Skills are reusable, versioned procedures built from capabilities. A skill must have documented preconditions, expected outputs, failure modes, and regression tests.
 
 ## 9. Self-improvement laboratory
 
@@ -419,12 +445,12 @@ Permitted development workflow:
 6. Generate tests and run the relevant suite.
 7. Compare behaviour and resource use against a baseline.
 8. Produce a reviewable diff and explain the impact.
-9. Request approval before promotion to the live installation.
+9. Show the change to the user before promoting it to the live installation.
 10. Preserve rollback and record the result.
 
-Never allow an untested model-generated patch to replace the running application automatically. Keep production code, experimental code, skills, and memory as distinct trust domains.
+Test a model-generated patch before it replaces the running application. Keep production code, experimental code, skills and memory separate.
 
-The experiment environment must not be able to change the Permission Gateway, policy store, evaluation cases, acceptance tests or the promotion mechanism. These are protected paths that only the developer edits. Tests written by the model for its own patch are supporting evidence, never the gate. Self-improvement depends on the Phase 6 sandbox.
+Orion is instructed not to edit the Action Gateway, evaluation cases, acceptance tests or its live install during experiments. With full access nothing enforces this, so keep the previous working version and an unreachable backup. Tests written by the model for its own patch are supporting evidence, never the gate.
 
 ## 10. Model and hardware strategy
 
@@ -479,10 +505,10 @@ Potential behaviours:
 - Notice failed scheduled jobs or recurring errors.
 - Prepare a summary before a user-defined event.
 - Detect stale project tasks and suggest next actions.
-- Run approved maintenance and housekeeping.
+- Run enabled maintenance and housekeeping.
 - Maintain a private queue of research questions or improvement ideas.
 
-Introduce an **initiative budget** covering time, compute, network access, and concurrent work. Add quiet hours, notification thresholds, pause controls, and per-category opt-in. Orion must not invent authority from an opportunity it notices.
+Introduce an **initiative budget** covering time, compute, network access, and concurrent work. Add quiet hours, notification thresholds, pause controls, and per-category opt-in. Full access does not widen what Orion starts on its own: unprompted work stays within the enabled categories.
 
 ## 12. Voice and multimodal direction
 
@@ -496,17 +522,17 @@ Future scope:
 - Visual desktop context and controlled GUI interaction.
 - Accessibility options.
 
-Keep microphone, camera, screen capture, and external transmission permissions distinct and visible. Do not record continuously by default.
+Keep microphone, camera, screen capture, and external transmission settings distinct and visible. Do not record continuously by default.
 
 ## 13. Delivery roadmap and exit criteria
 
-Phases are ordered by dependency. Each ends with a working, testable increment. Two ordering rules are fixed: **no capability exists before the gateway that guards it**, and **no navigation item appears before the feature behind it**.
+Phases are ordered by dependency. Each ends with a working, testable increment. Two ordering rules are fixed: **no capability that changes anything exists before action records, snapshots and the stop control**, and **no navigation item appears before the feature behind it**.
 
 ### Phase 0 — Feasibility gate and foundation
 
 **Deliver, in this order**
 - Spike A: import the candidate model, pin it to the GTX 1660, measure memory, speed and context limits.
-- Spike B: a first 20-case evaluation set for structured output, tool calling and injection, run on Heretic and stock models.
+- Spike B: a first 20-case evaluation set for structured output, tool calling, injection and reference jobs J1, J2 and J4, run on Heretic and stock models.
 - Spike C: resident process plus PySide6 window over a named pipe, packaged and run outside the development environment.
 - Architecture decision records, typed domain models, configuration, structured logging.
 - SQLite schema, migrations, backup and restore.
@@ -533,6 +559,7 @@ If the gate fails, change model, quantisation or scope before building the task 
 - Worker lifecycle with Job Objects, timeouts, cancellation and crash reporting.
 - Startup recovery, using the action record protocol.
 - Optional start at logon.
+- Tray icon, Windows notifications and the stay-awake request.
 - Minimal UI with Activity and Settings. Chat arrives with conversations in Phase 2.
 
 **Exit criteria**
@@ -540,6 +567,7 @@ If the gate fails, change model, quantisation or scope before building the task 
 - Reopening reconnects within 2 seconds and shows accurate state.
 - Killing the runtime at each action record step loses nothing and resolves every action.
 - Idle resident (excluding the model server) uses under 1% CPU and under 300 MB RAM.
+- A synthetic job sends each notification type with the window closed, keeps the PC awake while running and releases it afterwards.
 
 ### Phase 2 — Local intelligence
 
@@ -554,27 +582,29 @@ If the gate fails, change model, quantisation or scope before building the task 
 - Cancellation stops generation promptly. Provider loss and restart are tested.
 - History is restored accurately. The app stays usable without inference.
 
-### Phase 3 — Permission Gateway and first vertical slice
+### Phase 3 — Action Gateway and first vertical slice
 
 **Deliver**
-- Host-enforced policy, capability registry, risk classes, scoped grants and audit records.
-- Approval workflow with host-rendered details.
-- Read-only workspace inspection with path containment.
+- Capability registry, Action Gateway, action records and audit history.
+- Elevated resident startup, global stop control and file snapshots.
+- Workspace inspection.
 - One objective, run end to end, with a deterministic verifier.
+- The supervisor process and Stop as specified in section 5.5.
 
 **Exit criteria**
-- No code path calls a capability except through the gateway, enforced by an architecture test.
-- Path traversal, junction escape and injection test cases are denied.
-- Approvals are bound to capability, version, arguments hash, target and expiry.
+- Typed capabilities are dispatched only through the gateway, enforced by an architecture test.
+- Stop passes with the UI frozen and with the resident hung, ends the model stream and all job processes within 2 seconds, and stays in force after a restart.
+- A changed file can be restored from its snapshot.
+- The 50-case evaluation set is complete and has been run.
 - Demonstration steps 1–4 pass, with the report shown in chat and its file list and counts checked by host code. Writing the report to disk arrives in Phase 4.
 
-### Phase 4 — Autonomous task engine and safe writes (R1)
+### Phase 4 — Autonomous task engine and writes
 
 **Deliver**
 - Plans, dependencies, completion criteria, checkpoints and the state machine.
 - Bounded retries, failure classification and replanning.
-- Safe file create and edit in a designated workspace, with undo.
-- Hardened read-only Git inspection.
+- File create, edit and delete anywhere, with snapshots and undo.
+- Git operations.
 - User-editable project notes.
 
 **Exit criteria**
@@ -582,33 +612,41 @@ If the gate fails, change model, quantisation or scope before building the task 
 - Restart recovers or safely reconciles it.
 - Verified, unverified, partial, failed and blocked outcomes are all demonstrated.
 - Budgets stop a deliberately looping plan.
+- A restore from the unreachable backup is tested before Orion writes to real files.
 - The full demonstration passes at least 9 of 10 consecutive runs, and every failed run is reported honestly.
 
-### Phase 5 — Memory and experience
+### Phase 5 — Shell and coding jobs (R1)
+
+**Deliver**
+- General shell capability with timeouts, output limits and process-tree cleanup.
+- Build and test execution, repository snapshots and diff view.
+- Verifiers for reference jobs J1–J5.
+- "While you were away" summary.
+
+**Exit criteria**
+- Commands that hang, flood output or spawn children are stopped and cleaned up.
+- A repository can be returned to its recorded state after a job.
+- Recovery is tested against deliberately hostile repositories in a disposable virtual machine, never on the real PC.
+- A backup restore has been tested.
+- J4 and J5 cannot pass by deleting, skipping or weakening existing tests.
+- Each reference job is run at least 10 times across its examples. A job ships as supported only at 80% or better with zero false claims of success; otherwise it is labelled experimental.
+- J1–J3 must be supported for R1 to ship.
+
+### Phase 6 — Memory, skills and project awareness
 
 **Deliver**
 - Working, episodic, semantic, procedural and project memory with provenance.
 - Selective retrieval, consolidation and contradiction handling.
 - Memory view with correction, export, retention and deletion.
 - Experience records from verified outcomes.
+- Versioned skill catalogue with regression tests and rollback.
+- Document search capabilities.
 
 **Exit criteria**
 - Useful context persists across restarts, and each memory shows its source.
 - Contradictions are surfaced. Inferences are never shown as user-confirmed facts.
 - Deletion and poisoning cases are tested.
-
-### Phase 6 — Sandbox, skills and project awareness
-
-**Deliver**
-- The execution sandbox from section 5.4.
-- Controlled build and test workflows inside it.
-- Versioned skill catalogue with permissions, regression tests and rollback.
-- Search and document capabilities.
-
-**Exit criteria**
-- A hostile test suite inside the sandbox cannot read user files, reach the network, or modify Orion or the source workspace.
 - A successful workflow can be saved as a tested skill and rolled back.
-- Skill permissions never exceed the user's policy.
 
 ### Phase 7 — Adaptive models and resource intelligence
 
@@ -637,22 +675,22 @@ If the gate fails, change model, quantisation or scope before building the task 
 ### Phase 9 — Self-improvement laboratory
 
 **Deliver**
-- Sandboxed experiment workspaces, regression and benchmark comparison.
-- Reviewable proposals, approval, promotion and rollback.
+- Separate experiment workspaces, regression and benchmark comparison.
+- Reviewable proposals, promotion and rollback.
 
 **Exit criteria**
-- Experiments cannot modify the live runtime or protected paths.
-- Promotion requires approval. Rollback is proven by an automated test.
+- Experiments run from a separate workspace, and any change to the live install is detected and reported.
+- Promotion waits for the user. Rollback is proven by an automated test.
 
 ### Phase 10 — Voice, visual interaction and multimodal capability
 
 **Deliver**
 - Optional speech input and output with interruption.
-- Screenshot and image understanding, and permissioned desktop interaction.
+- Screenshot and image understanding, and desktop interaction.
 - Accessibility and privacy controls.
 
 **Exit criteria**
-- Each sensor and capture capability has its own permission.
+- Each sensor and capture capability has its own on/off setting.
 - Visual actions are bounded, observable, cancellable and verified.
 - No always-on recording by default. Text interaction is unaffected.
 - Speech, vision and language models fit a measured resource plan.
@@ -661,12 +699,12 @@ If the gate fails, change model, quantisation or scope before building the task 
 
 **Deliver**
 - Signed installer where practical, upgrade, rollback and uninstaller.
-- Long-duration stability and leak tests, security audit, diagnostics, user documentation.
+- Long-duration stability and leak tests, review of the accepted risks, diagnostics, user documentation.
 
 **Exit criteria**
 - Clean install, upgrade, rollback and uninstall are tested.
 - A 7-day soak under representative load shows no unbounded memory, handle, process or disk growth.
-- Permission and recovery tests pass. Logs contain no secrets.
+- Recovery, undo and stop tests pass. Logs contain no secrets.
 - A release candidate runs without a development environment.
 
 ## 14. First end-to-end demonstration
@@ -676,21 +714,23 @@ Deliberately small but real:
 1. Launch Orion and connect to the resident.
 2. Ask it to inspect a designated test workspace and report its structure.
 3. Orion creates a persisted objective and short plan automatically.
-4. Orion inspects using only registered read-only capabilities. The workspace contains a file with injected instructions, which have no effect.
-5. Orion requests write permission for the report folder. Test both denial (result shown in chat, nothing written) and approval.
+4. Orion inspects using registered capabilities, and each call appears in Activity.
+5. Orion writes a report to an output folder without prompting. Undo removes it.
 6. Host code verifies that the report exists and that its file list and counts match the workspace.
 7. Close the UI while the objective runs, then reopen it.
 8. Confirm activity and task state are accurate.
 9. In a separate run, kill the resident mid-write and confirm safe recovery.
 10. Confirm Activity shows what happened and what was verified.
 
+This demonstration proves the foundations in Phase 4. R1 is complete only when the reference jobs in section 1.2 also meet the Phase 5 criteria.
+
 ## 15. Quality strategy
 
 Every subsystem should have tests at the appropriate level:
-- Unit tests for state transitions, policy evaluation, schemas, memory rules, and resource decisions.
+- Unit tests for state transitions, action dispatch, schemas, memory rules, and resource decisions.
 - Integration tests for SQLite, model adapters, worker lifecycle, and capability execution.
 - End-to-end tests for user objectives and resident recovery.
-- Security tests for prompt injection, untrusted tool output, permission bypass, path traversal, and secret handling.
+- Tests for stop, undo, action logging, path resolution and secret leakage into logs. Injection cases are measured and reported, since nothing blocks them.
 - Resilience tests for process termination, provider loss, timeouts, database contention, and GPU memory pressure.
 - Performance tests for startup, UI responsiveness, memory growth, inference latency, and background overhead.
 
@@ -703,8 +743,8 @@ Do not:
 - Make the everyday UI a dashboard full of configuration.
 - Require users to manually construct task graphs or select agents.
 - Build a multi-agent swarm before one agent can reliably complete a task.
-- Give the model unrestricted shell or administrator access.
-- Allow model-generated code to patch the live application without review.
+- Describe logs, snapshots or source labels as protection.
+- Replace the live application with a patch that has not been tested and shown to the user.
 - Treat a model's statement as proof that an action succeeded.
 - Assume GTX 980 and GTX 1660 VRAM can be pooled.
 - Add cloud dependencies to core local functionality.
@@ -713,16 +753,17 @@ Do not:
 
 ## 17. Initial implementation order
 
-1. Model and hardware spike (Phase 0, spike A).
+1. Collect real examples for the reference jobs, then run the model and hardware spike (Phase 0, spike A).
 2. Evaluation harness, first 20 cases (spike B).
 3. Resident, IPC, window and packaging spike (spike C).
 4. **Gate review.** Confirm model, context size and scope.
 5. Domain types, state machine, action records, SQLite and migrations.
 6. Resident runtime, workers and recovery, with kill tests written alongside.
 7. Ollama adapter and conversations.
-8. Permission Gateway and capability registry.
-9. Read-only capability and first end-to-end objective.
-10. Planner, safe writes, hardened Git inspection, demonstration. **R1 release.**
+8. Action Gateway, capability registry, snapshots and stop control.
+9. Workspace inspection and first end-to-end objective.
+10. Planner, writes, Git operations, job brief, demonstration.
+11. Shell, reference jobs and diff view. **R1 release.**
 
 Do not build subsystems in parallel. Prove one coherent slice, then expand behind stable interfaces.
 
@@ -730,9 +771,9 @@ Do not build subsystems in parallel. Prove one coherent slice, then expand behin
 
 ## 18. Definition of success
 
-Orion V2 is successful when a user can express a meaningful goal in ordinary language, leave the application, and trust Orion to make bounded progress in the background; when it needs authority or information it asks clearly; when it makes a mistake it detects and recovers where possible; when it finishes it can show evidence; and when the user returns, the interface makes the state immediately understandable.
+Orion V2 is successful when a user can express a meaningful goal in ordinary language, leave the application, and trust Orion to make bounded progress in the background; when it needs information it asks clearly; when it makes a mistake it detects and recovers where possible; when it finishes it can show evidence; and when the user returns, the interface makes the state immediately understandable.
 
-**The interface should feel simple because the system is doing the complexity management, not because the complexity has been hidden from testing, permissions, or accountability.**
+**The interface should feel simple because the system is doing the complexity management, not because the complexity has been hidden from testing or accountability.**
 
 ### 18.1 Measures to track
 
@@ -741,21 +782,20 @@ Orion V2 is successful when a user can express a meaningful goal in ordinary lan
 | Objectives finishing as verified | Real usefulness |
 | Claimed completions later found wrong (target: zero) | Trust |
 | Objectives needing user rescue | Autonomy quality |
-| Approval prompts per objective | Permission friction: too many trains the user to click yes |
+| Questions per objective | Too many means Orion is not working on its own |
 | Median time from request to result | Whether background work is worth it on this hardware |
-| Unauthorised actions executed (target: zero) | Boundary integrity |
+| Unintended changes, and how many were undone (target: all) | Cost of running with full access |
 
 ## 19. Main risks
 
 | Risk | Mitigation |
 |---|---|
 | A 4B model cannot plan reliably enough | Phase 0 gate; narrow capabilities; host-side plan templates for common objectives; larger model with CPU offload for slow, non-interactive work |
-| Scope outgrows development capacity | Release cut lines in 1.1; no R2 work before R1 passes |
-| Gateway gives false confidence | Section 5.4; no code execution before the sandbox |
-| Injection through files or web pages | Trust labels, approval escalation, hostile test cases |
+| Scope outgrows development capacity | Release cut lines in 1.1; no R2 work before R1 passes; reference jobs limit what R1 builds |
+| Destructive mistake | Unreachable backup, snapshots, stop control |
+| Injection through files or web pages | Accepted risk (section 5.2); keep secrets off the machine where possible |
 | Legacy GPU driver or runtime support changes | Pin versions; GTX 1660 primary; nothing depends on the GTX 980 |
 | Imported model's template breaks tool calls | Spike A; contract tests per model digest |
-| Approval fatigue | Scoped, expiring grants for low-risk work; batch related writes into one reviewable diff |
 | Database or log growth | Retention policy and size budgets from Phase 1 |
 
 ## 20. Decisions still open
@@ -767,7 +807,6 @@ Record each as an architecture decision record before the phase that needs it.
 | Are both GPUs fitted in the same machine? | Phase 0 | Yes: 1660 for inference, 980 for display |
 | Is the Heretic variant required, or only preferred? | Phase 0 gate | Preferred; the evaluation score decides |
 | Packaging tool | Phase 0 | PyInstaller one-folder; revisit if antivirus or startup time is a problem |
-| Sandbox technology | Phase 6 | Dedicated low-privilege account; evaluate stronger isolation |
 | Is web research part of R1? | Phase 3 | No |
 | Licence for this public repository | Before first release | Choose explicitly and check PySide6 (LGPL) and model obligations |
 
