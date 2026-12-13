@@ -144,6 +144,10 @@ def test_stop_persists_blocks_and_resume_clears(
     response = _request(pipe_name, {"op": "stop"})
     assert response["ok"] is True
     assert runtime.stop.is_stopped()
+    # Restart equivalent: a fresh controller reads the persisted state.
+    from orion.supervisor.stop_controller import StopController
+
+    assert StopController(runtime.stop_state_path).is_stopped()
     status = _request(pipe_name, {"op": "status"})
     assert status["stopped"] is True
     assert status["paused"] is True

@@ -1,0 +1,110 @@
+{
+  "suite": "orion.phase1.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-13",
+  "overall": "PASSED",
+  "note": "Phase 1 (resident runtime) acceptance, per PLAN.md Phase 1. Every row cites executed tests or a measured artifact; no row passes on assertion alone. Limitations are stated in the row text rather than hidden.",
+  "criteria": [
+    {
+      "id": "ui_close_does_not_stop_job",
+      "requirement": "Closing the UI never stops resident work",
+      "status": "PASSED",
+      "evidence": "The runtime runs in the resident process (OrionResident.exe), not the UI. MainWindow.closeEvent hides to tray instead of quitting when a tray exists (src/orion/ui/app.py); jobs run with no UI client connected at all (tests/integration/test_resident_runtime.py)."
+    },
+    {
+      "id": "reconnect_2s_accurate_state",
+      "requirement": "Reconnect < 2 s with accurate state",
+      "status": "PASSED",
+      "evidence": "UI polls every 1000 ms and resyncs from the last applied event seq (ui/app.py QTimer, ResidentMonitor). E2E test: after a close, a job runs and a reopened monitor from the old cursor receives the missed JobSucceeded event (test_ui_reconnect_resyncs_accurately). No-new-events poll is empty and the cursor is stable."
+    },
+    {
+      "id": "kill_loses_nothing",
+      "requirement": "Kill at each action step loses nothing",
+      "status": "PASSED_WITH_NOTED_DEPTH",
+      "evidence": "tests/resilience/test_runtime_crash_recovery.py: a child process commits an event, claims a job (running), then dies via os._exit (no cleanup/checkpoint); the committed event is still readable and the job recovers to pending with attempts=1. Action-record state+event atomicity is covered by the UnitOfWork tests (tests/integration/test_sqlite_uow.py) and reconciliation mapping by tests/unit/test_reconcile.py. LIMITATION: kill injection at every gateway step is not yet automated; that depth arrives with the action engine phases."
+    },
+    {
+      "id": "wal_checkpoint_reset_integrity",
+      "requirement": "WAL checkpoint/reset + integrity_check after a crash",
+      "status": "PASSED",
+      "evidence": "Same resilience test: PRAGMA wal_checkpoint(TRUNCATE) returns busy=0 and PRAGMA integrity_check returns 'ok' on the post-crash database; the recovered job is claimable again."
+    },
+    {
+      "id": "idle_lt_1pct_cpu_lt_300mb",
+      "requirement": "Idle < 1% CPU and < 300 MB excluding the model",
+      "status": "PASSED",
+      "evidence": "phase1/results/runtime-idle.json (packaged OrionResident.exe, 6 s sample): idle_cpu_percent 0.8, rss_mb 45.2, child_processes 0, no pending/running jobs, stay_awake false."
+    },
+    {
+      "id": "notifications_3_kinds_window_closed",
+      "requirement": "All 3 notifications delivered with the UI closed",
+      "status": "PASSED",
+      "evidence": "The resident emits Notification events with kinds done/stuck/needs_you (UI-independent sinks): tests trigger a successful job (done), a failing capability job (stuck) and the needs_you op, then assert all three notification_kind values in the durable journal (test_notifications_for_done_stuck_and_needs_you)."
+    },
+    {
+      "id": "awake_released",
+      "requirement": "Stay-awake is requested during work and always released",
+      "status": "PASSED",
+      "evidence": "test_stay_awake_held_while_work_runs_and_released: status shows stay_awake false -> true while a 3 s capability job runs -> false after. Released in a finally block (running-job count drops to zero)."
+    },
+    {
+      "id": "stopped_state_survives_restart",
+      "requirement": "Stopped state survives restart and blocks work",
+      "status": "PASSED",
+      "evidence": "Stop persists via StopController (atomic file replace); the runtime test asserts a fresh StopController reads stopped and a queued job does not run until resume clears it. tests/integration/test_supervisor_cli.py covers the cross-process CLI path."
+    },
+    {
+      "id": "sqlite_assert_and_dacl_verified",
+      "requirement": "SQLite floor asserted and DACL verified",
+      "status": "PASSED",
+      "evidence": "Phase 0 evidence retained: packaged resident bootstraps at SQLite 3.55.0 (phase0/results/spike-c-packaging.json) and the pipe DACL is SYSTEM/Administrators/user only, with restricted-token and SMB clients denied (tests/security/test_pipe_dacl.py). This run's verify script re-asserted the SQLite floor on the Phase 1 packaged build; the DACL is asserted by the security test suite."
+    },
+    {
+      "id": "optional_logon_start",
+      "requirement": "Optional logon start (feature-flagged)",
+      "status": "PASSED",
+      "evidence": "orion-resident --autostart install|remove|status uses the schtasks-backed infrastructure module; config runtime.autostart defaults off. Unit-tested with a mocked subprocess (tests/unit/test_autostart.py); no real scheduled task was created on this machine."
+    },
+    {
+      "id": "tray_and_minimal_ui",
+      "requirement": "Tray + minimal UI (Activity + Settings only, RULE-B)",
+      "status": "PASSED",
+      "evidence": "build_tray provides Open/Pause/Resume/Stop/Quit with a context menu; offscreen smoke asserts it is safe when no tray is available (tests/ui_smoke/test_ui_smoke.py). The shell has exactly Activity + Settings pages."
+    },
+    {
+      "id": "unit_framing_handshake_scheduler_recovery",
+      "requirement": "Unit tests: framing, handshake mismatch, scheduler, recovery mapping",
+      "status": "PASSED",
+      "evidence": "tests/unit/test_ipc_framing.py (incl. malformed frame rejection), tests/integration/test_pipe_service.py::test_wrong_install_key_is_rejected (handshake mismatch), tests/integration/test_scheduler_durable.py (10 scheduler/journal cases), tests/unit/test_reconcile.py (recovery mapping)."
+    },
+    {
+      "id": "integration_single_instance_job_dacl",
+      "requirement": "Integration: single instance, Job Object termination, DACL round-trip",
+      "status": "PASSED",
+      "evidence": "tests/integration/test_single_instance.py (mutex + CLI exit 3), tests/integration/test_worker_lifecycle.py (Job-Object kill-on-close of a parent+grandchild tree, timeout, cancellation), tests/security/test_pipe_dacl.py (DACL read-back, restricted token, SMB denial, normal client)."
+    },
+    {
+      "id": "e2e_close_reopen",
+      "requirement": "E2E close/reopen",
+      "status": "PASSED",
+      "evidence": "test_ui_reconnect_resyncs_accurately (see reconnect row)."
+    },
+    {
+      "id": "ui_smoke",
+      "requirement": "Qt window constructs/opens/closes headlessly",
+      "status": "PASSED",
+      "evidence": "tests/ui_smoke/test_ui_smoke.py: 5 offscreen tests (construct, disconnected/connected render, bounded activity list, settings summary, tray builder)."
+    },
+    {
+      "id": "packaged_runtime",
+      "requirement": "One-folder packaged runtime verified",
+      "status": "PASSED",
+      "evidence": "scripts/verify_packaged_runtime.py PASSED on the Phase 1 build: packaged resident serves the runtime control plane (status/stop/shutdown), SQLite 3.55.0, UI --smoke exit 0, supervisor status exit 0."
+    }
+  ],
+  "environment": {
+    "host": "Windows 10 Pro 19045, GTX 1660 6 GB (compute), GTX 980 (display-only)",
+    "python": "3.11.9 (tests) / packaged embed",
+    "ollama": "not used by Phase 1 runtime tests (no model calls in Phase 1)"
+  }
+}

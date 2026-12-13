@@ -1,0 +1,23 @@
+{
+  "suite": "orion.phase1.idle",
+  "recorded_at": "2026-12-13T21:10:55.101473+00:00",
+  "artifact": "dist\\Orion\\OrionResident.exe",
+  "thresholds": {
+    "cpu_percent": 1.0,
+    "rss_mb": 300.0
+  },
+  "sample_seconds": 6.0,
+  "status_at_idle": {
+    "paused": false,
+    "pending_jobs": 0,
+    "running_jobs": 0,
+    "stay_awake": false
+  },
+  "idle_cpu_percent": 0.8,
+  "rss_mb": 45.2,
+  "child_processes": 0,
+  "cpu_ok": true,
+  "memory_ok": true,
+  "passed": true,
+  "exit_code": 0
+}
