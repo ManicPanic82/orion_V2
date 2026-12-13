@@ -20,16 +20,29 @@ pytestmark = pytest.mark.architecture
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "orion"
 
-FORBIDDEN_OUTSIDE_INFRA = {
-    "PySide6",
-    "PyQt6",
-    "ollama",
-    "sqlalchemy",
+WIN32_MODULES = {
     "win32api",
+    "win32con",
+    "win32event",
+    "win32file",
+    "win32gui",
     "win32pipe",
+    "win32process",
     "win32security",
-    "httpx",
+    "win32service",
+    "win32serviceutil",
+    "pywintypes",
+    "pythoncom",
+    "winerror",
 }
+
+# The UI is unelevated and talks to the resident over the IPC pipe only.
+UI_ALLOWED_INTERNAL = (
+    "orion.shared",
+    "orion.config",
+    "orion.ui",
+    "orion.infrastructure.ipc",
+)
 
 
 def _imports(path: Path) -> set[str]:
@@ -38,10 +51,14 @@ def _imports(path: Path) -> set[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
-                mods.add(a.name.split(".")[0])
+                mods.add(a.name)
         elif isinstance(node, ast.ImportFrom) and node.module:
-            mods.add(node.module.split(".")[0])
+            mods.add(node.module)
     return mods
+
+
+def _matches(module: str, prefixes: tuple[str, ...]) -> bool:
+    return any(module == prefix or module.startswith(prefix + ".") for prefix in prefixes)
 
 
 def _all_py() -> list[Path]:
@@ -56,12 +73,15 @@ def test_domain_never_imports_infra_or_ui():
         assert not any(i.startswith("orion.ui") for i in imps), p
 
 
-def test_ui_imports_shared_only():
+def test_ui_imports_only_allowed_layers():
     for p in (SRC / "ui").rglob("*.py"):
         imps = _imports(p)
-        assert not any(i.startswith("orion.infrastructure") for i in imps), p
+        internal = {i for i in imps if i == "orion" or i.startswith("orion.")}
+        for module in internal:
+            assert _matches(module, UI_ALLOWED_INTERNAL), (p, module)
         assert not any(i.startswith("orion.domain") for i in imps), p
         assert not any(i.startswith("orion.application") for i in imps), p
+        assert not any(i.startswith("orion.resident") for i in imps), p
 
 
 def test_supervisor_imports_shared_only():
@@ -70,6 +90,21 @@ def test_supervisor_imports_shared_only():
         assert not any(i.startswith("orion.infrastructure") for i in imps), p
         assert not any(i.startswith("orion.domain") for i in imps), p
         assert not any(i.startswith("orion.application") for i in imps), p
+
+
+def test_windows_api_only_in_infrastructure():
+    for p in _all_py():
+        if (SRC / "infrastructure") in p.parents:
+            continue
+        banned = _imports(p) & WIN32_MODULES
+        assert not banned, f"{p} imports {sorted(banned)} outside infrastructure"
+
+
+def test_qt_only_in_ui():
+    for p in _all_py():
+        if (SRC / "ui") in p.parents:
+            continue
+        assert not _imports(p) & {"PySide6", "PyQt6"}, p
 
 
 def test_no_approval_permission_symbols():

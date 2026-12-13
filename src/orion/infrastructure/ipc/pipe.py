@@ -27,6 +27,10 @@ import winerror
 
 from orion.infrastructure.ipc import framing
 
+# Callers catch this instead of importing pywintypes: the Windows API
+# surface stays inside the infrastructure layer.
+PIPE_ERROR = pywintypes.error
+
 PIPE_PREFIX = r"\\.\pipe"
 DEFAULT_PIPE_NAME = "orion-resident"
 BUFFER_SIZE = 64 * 1024

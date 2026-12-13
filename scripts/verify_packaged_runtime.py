@@ -41,7 +41,7 @@ def version_tuple(text: str) -> tuple[int, ...]:
 
 
 def main() -> int:
-    from orion.resident.service import open_session
+    from orion.infrastructure.ipc.session import open_session
 
     checks: dict[str, Any] = {}
     ok = True

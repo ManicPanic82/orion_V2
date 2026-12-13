@@ -1,11 +1,11 @@
 """Resident entry point.
 
 Default: run the startup gate (SQLite version -> stop state -> migrations)
-and print the report as JSON. ``--serve`` additionally serves the
-DACL-protected named pipe (status/stop/ping/shutdown) after the gate.
-Exits non-zero when the SQLite runtime is too old, so a bad install fails
-closed instead of writing action records. The asyncio resident loop
-arrives in Phase 1.
+and print the report as JSON. ``--serve`` additionally takes the
+single-instance mutex and serves the DACL-protected named pipe
+(status/stop/ping/shutdown) after the gate. Exits non-zero when the
+SQLite runtime is too old, so a bad install fails closed instead of
+writing action records. The asyncio resident loop arrives in Phase 1.
 """
 
 from __future__ import annotations
@@ -16,6 +16,9 @@ import os
 import sys
 from pathlib import Path
 
+from pydantic import ValidationError
+
+from orion.config import load_config
 from orion.infrastructure.persistence.sqlite.connection import SQLiteVersionError
 from orion.resident.bootstrap import bootstrap
 
@@ -37,27 +40,53 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--serve", action="store_true", help="serve the resident named pipe after bootstrap"
     )
-    parser.add_argument("--pipe-name", default="orion-resident")
+    parser.add_argument("--pipe-name", default=None)
     args = parser.parse_args(argv)
+
     try:
-        report = bootstrap(args.db, args.stop_state)
-    except SQLiteVersionError as exc:
-        print(json.dumps({"error": str(exc)}), file=sys.stderr)
-        return 2
-    if not args.serve:
-        print(json.dumps(report, indent=2))
+        config = load_config()
+    except (ValidationError, ValueError, OSError) as exc:
+        print(json.dumps({"error": f"invalid config: {exc}"}), file=sys.stderr)
+        return 4
+    pipe_name = args.pipe_name or config.ipc.pipe_name
+
+    guard = None
+    if args.serve:
+        from orion.infrastructure.os.windows.single_instance import (
+            AlreadyRunning,
+            SingleInstance,
+        )
+
+        guard = SingleInstance(config.runtime.single_instance_mutex)
+        try:
+            guard.acquire()
+        except AlreadyRunning:
+            print(json.dumps({"error": "resident_already_running"}), file=sys.stderr)
+            return 3
+
+    try:
+        try:
+            report = bootstrap(args.db, args.stop_state)
+        except SQLiteVersionError as exc:
+            print(json.dumps({"error": str(exc)}), file=sys.stderr)
+            return 2
+        if not args.serve:
+            print(json.dumps(report, indent=2))
+            return 0
+
+        from orion.resident.service import ResidentService, default_status_provider
+
+        service = ResidentService(
+            default_status_provider(args.db, args.stop_state),
+            args.stop_state,
+            pipe_name=pipe_name,
+        )
+        print(json.dumps({**report, "serving": pipe_name}), flush=True)
+        service.serve_forever()
         return 0
-
-    from orion.resident.service import ResidentService, default_status_provider
-
-    service = ResidentService(
-        default_status_provider(args.db, args.stop_state),
-        args.stop_state,
-        pipe_name=args.pipe_name,
-    )
-    print(json.dumps({**report, "serving": args.pipe_name}), flush=True)
-    service.serve_forever()
-    return 0
+    finally:
+        if guard is not None:
+            guard.release()
 
 
 if __name__ == "__main__":

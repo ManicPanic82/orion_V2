@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from orion.resident.service import ResidentService, open_session
+from orion.infrastructure.ipc.session import open_session
+from orion.resident.service import ResidentService
 
 pytestmark = pytest.mark.integration
 
