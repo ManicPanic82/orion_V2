@@ -39,7 +39,9 @@ def test_dacl_grants_only_system_administrators_and_user() -> None:
     # No Everyone / Users / ANONYMOUS / NETWORK grant.
     for denied in ("S-1-1-0", "S-1-5-32-545", "S-1-5-7", "S-1-5-2"):
         assert denied not in sids
-    assert description["owner"] == current_user_sid_string()
+    # Owner is the creating token's default owner (the user unelevated,
+    # Administrators when elevated); the DACL above is the boundary.
+    assert description["owner"] in {current_user_sid_string(), ADMINS_SID}
 
 
 def test_restricted_token_without_granted_sid_is_denied() -> None:

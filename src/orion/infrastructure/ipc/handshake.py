@@ -33,16 +33,28 @@ def install_key_path() -> str:
 
 
 def get_or_create_install_key() -> bytes:
-    """Per-install HMAC key — restricts peer proof to our own binaries."""
+    """Per-install HMAC key — restricts peer proof to our own binaries.
+
+    The file stores the key as hex text; every caller (creator or reader)
+    returns exactly the bytes stored on disk, so two processes racing on a
+    fresh install derive the same key.
+    """
     path = install_key_path()
-    if os.path.exists(path):
+    try:
         with open(path, "rb") as f:
             return f.read().strip()
+    except FileNotFoundError:
+        pass
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    key = uuid.uuid4().bytes
-    with open(path, "wb") as f:
-        f.write(key.hex().encode())
-    return key
+    encoded = uuid.uuid4().bytes.hex().encode()
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        with open(path, "rb") as f:
+            return f.read().strip()
+    with os.fdopen(fd, "wb") as f:
+        f.write(encoded)
+    return encoded
 
 
 def proof(nonce: str, key: bytes) -> str:
