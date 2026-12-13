@@ -1,0 +1,64 @@
+{
+  "suite": "orion.phase2.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-13",
+  "overall": "IN_PROGRESS",
+  "note": "Phase 2 (Local intelligence) acceptance. Code and automated tests are in place; the real-Ollama evidence run is blocked by GPU contention from other desktop processes on the GTX 1660 (100% util, 5.8/6.1 GB held; even a 21-token prompt stalled 10 minutes and the server returned 500). The adapter/device/runtime paths are covered by tests with a mocked transport and a fake provider. Re-run when the GPU is free: python scripts/phase2_evidence.py (starts against 127.0.0.1:11435).",
+  "criteria": [
+    {
+      "id": "provider_neutral_interface_and_fake",
+      "requirement": "Provider-neutral interface + Ollama adapter + test-only fake",
+      "status": "PASSED",
+      "evidence": "ModelProvider protocol in application/ports/model.py; OllamaAdapter is the only Ollama HTTP importer; FakeModelProvider moved out of production code to tests/fakes/fake_model.py (architecture rule: fakes only under tests/)."
+    },
+    {
+      "id": "health_stream_cancel_timeout",
+      "requirement": "Health, streaming, cancellation, timeouts",
+      "status": "PASSED",
+      "evidence": "tests/unit/test_ollama_adapter.py (10 cases, httpx.MockTransport): NDJSON mapped to delta/thinking/tool_call/usage/done; HTTP 500 and ConnectError become error chunks; total deadline enforced; cancel registers/unregisters in-flight requests; health maps gpu/cpu/not_loaded/unreachable from /api/version + /api/ps; inventory from /api/tags; server_env pins device and disables cloud. Runtime cancellation of a live turn: tests/integration/test_resident_runtime.py::test_chat_cancel_stops_generation."
+    },
+    {
+      "id": "persistent_conversations_budgeted_context",
+      "requirement": "Persistent conversations + budgeted context",
+      "status": "PASSED",
+      "evidence": "Migration 007 (conversations, messages) + ConversationStore (tests/integration/test_conversations.py, 5 cases incl. restart survival and insertion-order history). ContextBudget.for_context sums exactly to num_ctx (tests/unit/test_context_budget.py); request_builder enforces system/tools/memory/tool-output pools, truncates with an explicit marker and asserts the final budget (tests/unit/test_request_builder.py, 9 cases)."
+    },
+    {
+      "id": "uuid_pin_and_ps",
+      "requirement": "UUID pin + ollama ps + recovery",
+      "status": "PARTIAL",
+      "evidence": "infrastructure/model/device.py verifies loaded-model GPU residency (from /api/ps size_vram), compute-process GPU UUIDs (nvidia-smi) and CUDA_VISIBLE_DEVICES; unit tests cover gpu/cpu/wrong-GPU/env-mismatch/unreachable (5 cases). The real pinned-host run is part of the blocked evidence item below."
+    },
+    {
+      "id": "chat_nav",
+      "requirement": "Chat nav appears (RULE-B)",
+      "status": "PASSED",
+      "evidence": "src/orion/ui/chat.py added as the first nav destination (Chat, Activity, Settings); ui_smoke covers construction, streaming chunks via a fake client, history rendering and the bounded transcript."
+    },
+    {
+      "id": "real_conversations_on_1660",
+      "requirement": "Real conversations on the GTX 1660",
+      "status": "BLOCKED_GPU_CONTENDED",
+      "evidence": "scripts/phase2_evidence.py recorded device pinned=true (gpu, only the 1660 UUID as compute GPU, env UUID matches) before generation, but both turns hit ReadTimeout and the Ollama server logged POST /api/chat 500 after 10m0s. nvidia-smi during the attempts: 5833-5859 MiB / 6144 MiB used, 100% util, with LlamaApp/Chrome/Edge WebView/BlueStacks/VS Code resident on the same GPU; a raw /api/generate with a 21-token prompt also stalled >180 s. This is desktop GPU starvation, not a code defect; the user's apps were not killed."
+    },
+    {
+      "id": "provider_loss_restart",
+      "requirement": "Provider loss/restart tested",
+      "status": "PARTIAL",
+      "evidence": "Provider error and connection failure become chat_error without killing the resident (adapter unit tests; runtime error path test). A real Ollama restart test needs the model server, which is blocked by the GPU contention above."
+    },
+    {
+      "id": "history_restored",
+      "requirement": "History restored",
+      "status": "PASSED",
+      "evidence": "test_conversations survive a restart; test_chat_history_is_restored_into_the_next_request asserts the second model request contains system/user/assistant/user for the same conversation."
+    },
+    {
+      "id": "app_usable_without_inference",
+      "requirement": "App usable without inference",
+      "status": "PASSED",
+      "evidence": "test_chat_without_model_is_usable_but_reports_no_model: chat reports 'no model provider configured' while status/control ops keep answering; UI shows 'Resident: not connected' and remains interactive (ui_smoke)."
+    }
+  ],
+  "blocked_on": "Free GPU capacity on the GTX 1660 (close GPU-heavy desktop apps) to run scripts/phase2_evidence.py; then update this record with the real conversation, prompt-token and pin evidence."
+}

@@ -55,3 +55,11 @@ def new_run_id() -> str:
 
 def new_case_id() -> str:
     return new_id("case_")
+
+
+def new_conversation_id() -> str:
+    return new_id("cnv_")
+
+
+def new_message_id() -> str:
+    return new_id("msg_")

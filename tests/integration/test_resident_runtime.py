@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import threading
 import time
@@ -16,6 +17,7 @@ from orion.config import OrionConfig
 from orion.infrastructure.ipc.session import open_session
 from orion.infrastructure.persistence.sqlite.migrations import migrate
 from orion.resident.runtime import ResidentRuntime
+from tests.fakes.fake_model import FakeModelProvider
 
 pytestmark = pytest.mark.integration
 
@@ -255,3 +257,147 @@ def test_low_battery_pauses_the_runtime(
         )
     )
     assert _request(pipe_name, {"op": "status"})["paused"] is True
+
+
+# ── chat (Phase 2) ───────────────────────────────────────────────────
+
+
+class SlowModel:
+    """Streams tokens slowly so a cancel can land mid-generation."""
+
+    def __init__(self) -> None:
+        self.cancelled: str | None = None
+
+    def name(self) -> str:
+        return "slow"
+
+    def health(self):
+        from orion.application.ports.model import HealthStatus
+
+        return HealthStatus(healthy=True, model_loaded=True, device="gpu")
+
+    def inventory(self):
+        return []
+
+    async def generate(self, req):
+        from orion.application.ports.model import ModelChunk
+
+        for i in range(200):
+            await asyncio.sleep(0.02)
+            yield ModelChunk(kind="delta", text=f"t{i}")
+
+    async def cancel(self, request_id: str) -> None:
+        self.cancelled = request_id
+
+    def close(self) -> None:
+        pass
+
+
+def _chat(
+    pipe_name: str,
+    message: str,
+    conversation_id: str | None = None,
+    cancel_after_chunks: int | None = None,
+) -> tuple[list[dict[str, Any]], list[str], dict[str, Any]]:
+    """Drive one poll-based chat turn. Returns (polls, chunks, final_poll)."""
+    request_id = uuid.uuid4().hex
+    start = _request(
+        pipe_name,
+        {
+            "op": "chat_start",
+            "request_id": request_id,
+            "conversation_id": conversation_id,
+            "message": message,
+        },
+    )
+    assert start["ok"] is True, start
+    cursor = 0
+    chunks: list[str] = []
+    polls: list[dict[str, Any]] = []
+    sent_cancel = False
+    while True:
+        frame = _request(pipe_name, {"op": "chat_poll", "request_id": request_id, "cursor": cursor})
+        polls.append(frame)
+        chunks.extend(frame["chunks"])
+        cursor = frame["cursor"]
+        if (
+            cancel_after_chunks is not None
+            and not sent_cancel
+            and len(chunks) >= cancel_after_chunks
+            and frame["state"] == "running"
+        ):
+            assert _request(pipe_name, {"op": "cancel", "request_id": request_id})["ok"] is True
+            sent_cancel = True
+        if frame["state"] != "running":
+            return polls, chunks, frame
+        time.sleep(0.05)
+
+
+@pytest.mark.parametrize("runtime_env", [{"model": FakeModelProvider()}], indirect=True)
+def test_chat_streams_and_persists(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    runtime, pipe_name, _db = runtime_env
+    _polls, chunks, final = _chat(pipe_name, "hello orion")
+    assert final["state"] == "done"
+    assert "".join(chunks) == "fake response"
+    messages = runtime.conversations.messages(final["conversation_id"])
+    assert [(m.role, m.content) for m in messages] == [
+        ("user", "hello orion"),
+        ("assistant", "fake response"),
+    ]
+
+
+@pytest.mark.parametrize("runtime_env", [{"model": FakeModelProvider()}], indirect=True)
+def test_chat_history_is_restored_into_the_next_request(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    runtime, pipe_name, _db = runtime_env
+    _polls, _chunks, first = _chat(pipe_name, "first question")
+    _chat(pipe_name, "second question", conversation_id=first["conversation_id"])
+    assert len(runtime.model.calls) == 2  # type: ignore[union-attr]
+    roles = [m.role for m in runtime.model.calls[1].messages]  # type: ignore[union-attr]
+    assert roles == ["system", "user", "assistant", "user"]
+
+
+@pytest.mark.parametrize("runtime_env", [{"model": SlowModel()}], indirect=True)
+def test_chat_cancel_stops_generation(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    runtime, pipe_name, _db = runtime_env
+    _polls, _chunks, final = _chat(pipe_name, "count forever", cancel_after_chunks=2)
+    assert final["state"] == "cancelled"
+    # The cancelled reply is persisted with an explicit marker, never lost silently.
+    stored = runtime.conversations.messages(runtime.conversations.list_conversations()[0].id)
+    assert stored[-1].role == "assistant"
+    assert "[cancelled]" in stored[-1].content
+
+
+def test_chat_without_model_is_usable_but_reports_no_model(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    _polls, _chunks, final = _chat(pipe_name, "hello?")
+    assert final["state"] == "error"
+    assert "no model provider" in final["error"]
+    # The resident still answers control ops (app usable without inference).
+    assert _request(pipe_name, {"op": "status"})["ok"] is True
+
+
+@pytest.mark.parametrize("runtime_env", [{"model": FakeModelProvider()}], indirect=True)
+def test_chat_while_paused_is_refused(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    _request(pipe_name, {"op": "pause"})
+    _polls, _chunks, final = _chat(pipe_name, "hello?")
+    assert final["state"] == "error"
+    assert "paused or stopped" in final["error"]
+
+
+@pytest.mark.parametrize("runtime_env", [{"model": FakeModelProvider()}], indirect=True)
+def test_conversation_list_and_messages_ops(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    _polls, _chunks, done = _chat(pipe_name, "remember this")
+    listing = _request(pipe_name, {"op": "conversations"})
+    assert listing["ok"] is True
+    assert listing["conversations"][0]["id"] == done["conversation_id"]
+    history = _request(pipe_name, {"op": "conversation", "id": done["conversation_id"]})
+    assert [m["role"] for m in history["messages"]] == ["user", "assistant"]
+    assert _request(pipe_name, {"op": "conversation", "id": "cnv_missing"})["ok"] is False

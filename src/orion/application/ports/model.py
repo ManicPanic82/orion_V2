@@ -28,7 +28,7 @@ class LabelledMessage:
 
 @dataclass(frozen=True)
 class ModelChunk:
-    kind: str  # delta | tool_call | usage | done | error
+    kind: str  # delta | thinking | tool_call | usage | done | error
     text: str = ""
     tool_call: dict[str, Any] | None = None
     prompt_tokens: int | None = None

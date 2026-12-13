@@ -6,8 +6,14 @@ Serves request/response over the DACL-protected named pipe:
    in ``%LOCALAPPDATA%\\Orion\\install.key``) so only our own binaries can
    drive the resident.
 2. Ops dispatched to a control plane: ``ping``, ``status``, ``health``,
-   ``pause``, ``resume``, ``stop``, ``events`` (resync by seq) and
-   ``shutdown``.
+   ``pause``, ``resume``, ``stop``, ``events`` (resync by seq), ``notify``,
+   ``conversations``, ``conversation``, ``chat_start``, ``chat_poll``,
+   ``cancel`` and ``shutdown``.
+
+Chat is poll-based on purpose: a synchronous pipe handle must never have a
+pending read and a pending write at the same time, so the resident never
+streams server-push frames. The client starts a turn, polls for chunks and
+can cancel at any poll boundary.
 
 The UI is unelevated and never opens SQLite; it only sends requests here.
 The real control plane is :class:`orion.resident.runtime.ResidentRuntime`;
@@ -16,6 +22,7 @@ tests provide their own.
 
 from __future__ import annotations
 
+import uuid
 from typing import Any, Protocol
 
 from orion.infrastructure.ipc import handshake
@@ -48,6 +55,16 @@ class ResidentControl(Protocol):
         body: str = "",
         objective_id: str | None = None,
     ) -> dict[str, Any]: ...
+
+    def list_conversations(self, limit: int = 50) -> dict[str, Any]: ...
+
+    def conversation_messages(self, conversation_id: str, limit: int = 500) -> dict[str, Any]: ...
+
+    def start_chat(self, message: dict[str, Any], request_id: str) -> dict[str, Any]: ...
+
+    def poll_chat(self, request_id: str, cursor: int = 0) -> dict[str, Any]: ...
+
+    def cancel_chat(self, request_id: str) -> dict[str, Any]: ...
 
 
 class ResidentService:
@@ -135,6 +152,21 @@ class ResidentService:
                 str(message.get("body", "")),
                 str(objective_id) if objective_id is not None else None,
             )
+        if op == "conversations":
+            return self.control.list_conversations(int(message.get("limit", 50)))
+        if op == "conversation":
+            return self.control.conversation_messages(
+                str(message.get("id", "")), int(message.get("limit", 500))
+            )
+        if op == "chat_start":
+            request_id = str(message.get("request_id") or uuid.uuid4().hex)
+            return self.control.start_chat(message, request_id)
+        if op == "chat_poll":
+            return self.control.poll_chat(
+                str(message.get("request_id", "")), int(message.get("cursor", 0))
+            )
+        if op == "cancel":
+            return self.control.cancel_chat(str(message.get("request_id", "")))
         return {"op": "error", "code": "unknown_op", "detail": str(op)}
 
     # -- loop ------------------------------------------------------------

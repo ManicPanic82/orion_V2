@@ -23,10 +23,14 @@ import sys
 import threading
 import time
 from contextlib import suppress
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from orion.application.cognitive.context_budget import ContextBudget
+from orion.application.cognitive.request_builder import HistoryTurn, build_request
+from orion.application.ports.model import ModelProvider
 from orion.config import OrionConfig
 from orion.domain.models import DomainEvent, Limits
 from orion.infrastructure.ipc.pipe import PIPE_ERROR, PipeClient
@@ -37,6 +41,7 @@ from orion.infrastructure.os.windows.notify import (
     Notifier,
 )
 from orion.infrastructure.os.windows.stay_awake import StayAwake, is_low_battery
+from orion.infrastructure.persistence.sqlite.conversations import ConversationStore
 from orion.infrastructure.persistence.sqlite.event_journal import EventJournal, append_event
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
 from orion.infrastructure.persistence.sqlite.scheduled_jobs import (
@@ -51,10 +56,30 @@ from orion.supervisor.stop_controller import StopController
 TICK_SECONDS = 0.2
 MAX_IDLE_TICK_SECONDS = 1.0  # back off when idle: keeps resident <1% CPU
 MAX_EVENT_OUTPUT_CHARS = 2000
+CHAT_SYSTEM_PROMPT = (
+    "You are Orion, a local AI companion and computer resident. Be direct, "
+    "honest and concise. Never claim you did something on the computer unless "
+    "a host tool result says so."
+)
 
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
+
+
+@dataclass
+class ChatSession:
+    """One in-flight chat turn, polled by the client."""
+
+    request_id: str
+    cancel: threading.Event = field(default_factory=threading.Event)
+    chunks: list[str] = field(default_factory=list)
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    state: str = "running"  # running | done | error | cancelled
+    error: str | None = None
+    conversation_id: str | None = None
+    usage: dict[str, Any] = field(default_factory=dict)
+    finish_reason: str = "stop"
 
 
 class ResidentRuntime:
@@ -68,6 +93,7 @@ class ResidentRuntime:
         pipe_name: str | None = None,
         install_key: bytes | None = None,
         worker_module_root: str = "orion.capabilities",
+        model: ModelProvider | None = None,
     ) -> None:
         self.config = config
         self.db_path = db_path
@@ -75,8 +101,10 @@ class ResidentRuntime:
         self.pipe_name = pipe_name or config.ipc.pipe_name
         self.install_key = install_key
         self.worker_module_root = worker_module_root
+        self.model = model
         self.scheduler = SqliteScheduler(db_path)
         self.journal = EventJournal(db_path)
+        self.conversations = ConversationStore(db_path)
         self.stop = StopController(stop_state_path)
         self.loop = asyncio.new_event_loop()
         self._lock = threading.Lock()
@@ -84,6 +112,9 @@ class ResidentRuntime:
         self._running_jobs = 0
         self._workers: set[ProcessWorker] = set()
         self._job_tasks: set[asyncio.Task[None]] = set()
+        self._chat_futures: set[Any] = set()
+        self._chats: dict[str, ChatSession] = {}
+        self._running_chats = 0
         self._worker_sem: asyncio.Semaphore | None = None
         self._shutdown = threading.Event()
         self._started = time.monotonic()
@@ -107,6 +138,7 @@ class ResidentRuntime:
             "paused": paused,
             "pending_jobs": self.scheduler.pending_count(),
             "running_jobs": running,
+            "running_chats": self._running_chats,
             "last_event_seq": self.journal.last_seq(),
             "uptime_s": round(time.monotonic() - self._started, 1),
             "stay_awake": self._awake.is_active,
@@ -122,15 +154,26 @@ class ResidentRuntime:
             "paused",
             "pending_jobs",
             "running_jobs",
+            "running_chats",
             "last_event_seq",
             "uptime_s",
             "stay_awake",
         )
+        model_health = None
+        if self.model is not None:
+            probe = self.model.health()
+            model_health = {
+                "healthy": probe.healthy,
+                "model_loaded": probe.model_loaded,
+                "device": probe.device,
+                "error": probe.error,
+            }
         return {
             "op": "health",
             "ok": True,
             "sqlite_ok": True,  # bootstrap asserted the floor before serving
             "loop_alive": not self._shutdown.is_set(),
+            "model": model_health,
             **{key: status[key] for key in keys},
         }
 
@@ -154,21 +197,55 @@ class ResidentRuntime:
         with self._lock:
             self._paused = True
             workers = list(self._workers)
+            chats = list(self._chat_futures)
         for worker in workers:
             worker.cancel()
-        self._emit("StopRequested", {"cancelled_workers": len(workers)})
+        for chat in chats:
+            chat.cancel()
+        self._emit(
+            "StopRequested", {"cancelled_workers": len(workers), "cancelled_chats": len(chats)}
+        )
         return {
             "op": "stop",
             "ok": True,
             "stopped": True,
             "cancelled_workers": len(workers),
+            "cancelled_chats": len(chats),
             "state": state,
         }
 
     def shutdown(self) -> dict[str, Any]:
         self._emit("RuntimeShutdownRequested", {})
+        with self._lock:
+            chats = list(self._chat_futures)
+        for chat in chats:
+            chat.cancel()
         self._shutdown.set()
         return {"op": "shutdown", "ok": True}
+
+    def list_conversations(self, limit: int = 50) -> dict[str, Any]:
+        items = self.conversations.list_conversations(limit=limit)
+        return {
+            "op": "conversations",
+            "ok": True,
+            "conversations": [
+                {"id": c.id, "title": c.title, "updated_at": c.updated_at} for c in items
+            ],
+        }
+
+    def conversation_messages(self, conversation_id: str, limit: int = 500) -> dict[str, Any]:
+        conversation = self.conversations.get(conversation_id)
+        if conversation is None:
+            return {"op": "conversation", "ok": False, "error": "not_found"}
+        messages = self.conversations.messages(conversation_id, limit)
+        return {
+            "op": "conversation",
+            "ok": True,
+            "conversation": {"id": conversation.id, "title": conversation.title},
+            "messages": [
+                {"role": m.role, "content": m.content, "created_at": m.created_at} for m in messages
+            ],
+        }
 
     def events_since(self, seq: int, limit: int) -> dict[str, Any]:
         return {
@@ -200,6 +277,171 @@ class ResidentRuntime:
             notification_kind=notification.kind,
             user_visible=True,
         )
+
+    # ── chat (Phase 2) ────────────────────────────────────────────────
+    # The pipe is a synchronous handle, so reads and writes on one
+    # connection must never be pending at the same time. Chat is therefore
+    # a session: chat_start returns immediately, the client polls
+    # chat_poll for incremental chunks, and cancel is a plain op.
+    def start_chat(self, message: dict[str, Any], request_id: str) -> dict[str, Any]:
+        with self._lock:
+            if request_id in self._chats:
+                return {"op": "chat_start", "ok": False, "error": "duplicate request_id"}
+            session = ChatSession(request_id=request_id)
+            self._chats[request_id] = session
+        future = asyncio.run_coroutine_threadsafe(self._chat(session, message), self.loop)
+        with self._lock:
+            self._chat_futures.add(future)
+            self._running_chats += 1
+        future.add_done_callback(self._chat_finished)
+        return {"op": "chat_start", "ok": True, "request_id": request_id}
+
+    def _chat_finished(self, future: Any) -> None:
+        with self._lock:
+            self._chat_futures.discard(future)
+            self._running_chats -= 1
+
+    def poll_chat(self, request_id: str, cursor: int = 0) -> dict[str, Any]:
+        with self._lock:
+            session = self._chats.get(request_id)
+            if session is None:
+                return {"op": "chat_poll", "ok": False, "error": "unknown request_id"}
+            chunks = session.chunks[cursor:]
+            next_cursor = cursor + len(chunks)
+            response = {
+                "op": "chat_poll",
+                "ok": True,
+                "request_id": request_id,
+                "chunks": chunks,
+                "cursor": next_cursor,
+                "state": session.state,
+                "conversation_id": session.conversation_id,
+                "error": session.error,
+                "usage": session.usage,
+                "finish_reason": session.finish_reason,
+            }
+            if session.state != "running" and next_cursor >= len(session.chunks):
+                del self._chats[request_id]  # final poll consumed
+            return response
+
+    def cancel_chat(self, request_id: str) -> dict[str, Any]:
+        with self._lock:
+            session = self._chats.get(request_id)
+        if session is None:
+            return {"op": "cancel", "ok": False, "error": "unknown request_id"}
+        session.cancel.set()
+        return {"op": "cancel", "ok": True, "request_id": request_id}
+
+    async def _chat(self, session: ChatSession, message: dict[str, Any]) -> None:
+        try:
+            await self._chat_turn(session, message)
+        except asyncio.CancelledError:
+            self._persist_interrupted(session)
+            self._finish(session, "cancelled")
+            raise
+        except Exception as exc:
+            self._finish(session, "error", error=str(exc))
+
+    def _finish(self, session: ChatSession, state: str, error: str | None = None) -> None:
+        with self._lock:
+            if session.state == "running":
+                session.state = state
+                if error is not None:
+                    session.error = error
+
+    def _persist_interrupted(self, session: ChatSession) -> None:
+        conversation_id = session.conversation_id
+        if conversation_id is None:
+            return
+        with self._lock:
+            partial = "".join(session.chunks)
+        with suppress(Exception):  # shutdown path must never raise
+            self.conversations.append_message(
+                conversation_id, "assistant", partial + " [cancelled]", source="host"
+            )
+
+    async def _chat_turn(self, session: ChatSession, message: dict[str, Any]) -> None:
+        user_text = str(message.get("message", ""))
+        if not user_text.strip():
+            self._finish(session, "error", error="empty message")
+            return
+        with self._lock:
+            paused = self._paused
+        if paused or self.stop.is_stopped():
+            self._finish(session, "error", error="resident is paused or stopped")
+            return
+        if self.model is None:
+            self._finish(session, "error", error="no model provider configured")
+            return
+
+        conversation_id = message.get("conversation_id")
+        conversation = self.conversations.get(str(conversation_id)) if conversation_id else None
+        if conversation is None:
+            conversation = self.conversations.create(
+                title=user_text.strip()[:60], model_id=self.config.model.name
+            )
+        with self._lock:
+            session.conversation_id = conversation.id
+        self.conversations.append_message(conversation.id, "user", user_text, source="user")
+        stored = self.conversations.messages(conversation.id)
+        history = [
+            HistoryTurn(role=m.role, content=m.content, source=SourceLabel.USER)
+            for m in stored[:-1]
+        ]
+
+        budget = ContextBudget.for_context(self.config.model.num_ctx)
+        request = build_request(
+            request_id=session.request_id,
+            model_id=self.config.model.name,
+            system_prompt=CHAT_SYSTEM_PROMPT,
+            history=history,
+            user_message=user_text,
+            budget=budget,
+            num_ctx=self.config.model.num_ctx,
+            temperature=self.config.model.temperature,
+        )
+
+        failed: str | None = None
+        async for chunk in self.model.generate(request):
+            if session.cancel.is_set():
+                await self.model.cancel(session.request_id)
+                break
+            if chunk.kind == "delta":
+                with self._lock:
+                    session.chunks.append(chunk.text)
+            elif chunk.kind == "tool_call":
+                with self._lock:
+                    session.tool_calls.append(chunk.tool_call or {})
+            elif chunk.kind == "usage":
+                with self._lock:
+                    session.usage = {
+                        "prompt_tokens": chunk.prompt_tokens,
+                        "completion_tokens": chunk.completion_tokens,
+                    }
+            elif chunk.kind == "done":
+                session.finish_reason = chunk.finish_reason or "stop"
+            elif chunk.kind == "error":
+                failed = chunk.text or "model error"
+
+        with self._lock:
+            reply = "".join(session.chunks)
+        if failed is not None:
+            self._finish(session, "error", error=failed)
+            return
+        if session.cancel.is_set():
+            self.conversations.append_message(
+                conversation.id, "assistant", reply + " [cancelled]", source="host"
+            )
+            self._finish(session, "cancelled")
+            return
+        self.conversations.append_message(
+            conversation.id,
+            "assistant",
+            reply,
+            source="host",
+            tokens=session.usage.get("completion_tokens"),
+        )
+        self._finish(session, "done")
 
     def recover_actions(self) -> list[str]:
         """A persisted DISPATCHED action after a crash is UNKNOWN (ROADMAP §4.7).

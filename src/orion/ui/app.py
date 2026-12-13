@@ -23,7 +23,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from orion.config import load_config
+from orion.config import load_config, resident_pipe_name
+from orion.ui.chat import ChatPage
 from orion.ui.resident_client import ResidentMonitor, ResidentState, send_op
 
 MAX_ACTIVITY_ROWS = 200
@@ -87,8 +88,9 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         root = QHBoxLayout(central)
 
-        # Nav rail — Activity + Settings only (Phase 1, RULE-B)
+        # Nav rail — Chat (Phase 2) + Activity + Settings (RULE-B)
         rail = QListWidget()
+        rail.addItem("💬  Chat")
         rail.addItem("◷  Activity")
         rail.addItem("⚙  Settings")
         rail.setMaximumWidth(200)
@@ -96,6 +98,7 @@ class MainWindow(QMainWindow):
 
         # Stacked pages
         self._stack = QStackedWidget()
+        self._chat = ChatPage(resident_pipe_name())
 
         activity_page = QWidget(self)
         activity_layout = QVBoxLayout(activity_page)
@@ -111,6 +114,7 @@ class MainWindow(QMainWindow):
         self._settings_label = QLabel("Settings")
         self._settings_label.setWordWrap(True)
 
+        self._stack.addWidget(self._chat)
         self._stack.addWidget(activity_page)
         self._stack.addWidget(self._settings_label)
 

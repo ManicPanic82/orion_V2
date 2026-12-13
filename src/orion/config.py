@@ -38,6 +38,7 @@ class ModelSection(_Section):
     name: str = "orion-heretic-q4km"
     digest: str = "c053dcec1473e31e361dd93e8cddcdc052b521d7d9f6086e4e6f38b657047b38"
     ollama_host: str = "http://127.0.0.1:11434"
+    gpu_uuid: str | None = None  # e.g. GPU-…; set per host (Phase 0 pin)
     num_ctx: int = Field(default=8192, ge=8192)
     parallelism: int = Field(default=1, ge=1, le=1)
     kv_cache_type: Literal["q8_0", "f16"] = "q8_0"

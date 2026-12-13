@@ -7,6 +7,7 @@ Migration 003: memory + verification tables.
 Migration 004: project notes + event retention.
 Migration 005: scheduled_jobs (durable scheduler queue).
 Migration 006: action_records.job_id (link an action to its scheduled job).
+Migration 007: conversations + messages (persistent chat history).
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -186,6 +187,30 @@ _MIGRATIONS: list[tuple[int, str]] = [
         """
         ALTER TABLE action_records ADD COLUMN job_id TEXT;
         CREATE INDEX IF NOT EXISTS idx_action_records_job ON action_records(job_id);
+        """,
+    ),
+    (
+        7,
+        """
+        CREATE TABLE IF NOT EXISTS conversations (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL DEFAULT '',
+            model_id TEXT,
+            archived INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS messages (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'user',
+            tokens INTEGER,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_messages_conversation
+            ON messages(conversation_id, created_at, id);
         """,
     ),
 ]

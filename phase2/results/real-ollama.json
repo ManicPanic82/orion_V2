@@ -1,0 +1,35 @@
+{
+  "suite": "orion.phase2.real_ollama",
+  "recorded_at": "2026-12-13T23:11:53.178552+00:00",
+  "base_url": "http://127.0.0.1:11435",
+  "model": "orion-heretic-q4km:latest",
+  "num_ctx": 8192,
+  "budget_total": 8192,
+  "device": {
+    "pinned": true,
+    "expected_uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+    "loaded_device": "gpu",
+    "compute_gpu_uuids": [
+      "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7"
+    ],
+    "env_uuid": "GPU-3f03f7df-a4b6-a9ce-cd89-634b10448db7",
+    "reason": "ok"
+  },
+  "turn_1": {
+    "reply": "",
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "estimated_prompt_tokens": 21,
+    "num_predict": 1024
+  },
+  "turn_2": {
+    "reply": "",
+    "prompt_tokens": null,
+    "completion_tokens": null
+  },
+  "errors": [
+    "ReadTimeout: ",
+    "ReadTimeout: "
+  ],
+  "passed": false
+}

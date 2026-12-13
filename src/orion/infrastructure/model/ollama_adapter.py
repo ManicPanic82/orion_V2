@@ -1,15 +1,25 @@
-"""Ollama adapter — the ONLY module that imports the Ollama client.
+"""Ollama adapter — the ONLY module that imports the Ollama HTTP API.
 
 Provider-neutral interface via application.ports.ModelProvider.
-Binds Ollama to loopback, disables cloud (OLLAMA_NO_CLOUD=1),
-pins the inference device by GPU UUID, sets num_ctx explicitly.
+Binds Ollama to loopback, disables cloud (OLLAMA_NO_CLOUD=1), pins the
+inference device by GPU UUID, and sets num_ctx explicitly.
+
+Health and inventory are synchronous probes (short timeouts, loopback);
+generation is an async NDJSON stream with per-chunk read timeouts and a
+total deadline. Cancellation closes the in-flight response (the runtime
+also cancels the consuming task).
 """
 
 from __future__ import annotations
 
+import asyncio
+import json
 import os
+import time
 from collections.abc import AsyncIterator
 from typing import Any
+
+import httpx
 
 from orion.application.ports.model import (
     HealthStatus,
@@ -19,13 +29,12 @@ from orion.application.ports.model import (
 )
 from orion.domain.models import ModelProfile
 
+PROBE_TIMEOUT_S = 3.0
+DEFAULT_READ_TIMEOUT_S = 60.0
+
 
 class OllamaAdapter(ModelProvider):
-    """Adapter to Ollama's chat endpoint.
-
-    Uses the `ollama` Python library (async). Binds to 127.0.0.1:11434,
-    sets OLLAMA_NO_CLOUD=1, and pins CUDA_VISIBLE_DEVICES by UUID.
-    """
+    """Adapter to Ollama's chat endpoint."""
 
     def __init__(
         self,
@@ -34,48 +43,164 @@ class OllamaAdapter(ModelProvider):
         model_id: str = "orion-heretic-q4km",
         gpu_uuid: str | None = None,
         num_ctx: int = 8192,
-    ):
+        transport: httpx.AsyncBaseTransport | None = None,
+        read_timeout_s: float = DEFAULT_READ_TIMEOUT_S,
+    ) -> None:
         self.host = host
         self.port = port
         self.model_id = model_id
         self.gpu_uuid = gpu_uuid
         self.num_ctx = num_ctx
-        self._client: Any | None = None
+        self._transport = transport  # tests inject httpx.MockTransport
+        self._read_timeout_s = read_timeout_s
+        self._inflight: dict[str, httpx.Response] = {}
+
+    @property
+    def base_url(self) -> str:
+        return f"http://{self.host}:{self.port}"
 
     def name(self) -> str:
         return "ollama"
 
+    # ── probe ─────────────────────────────────────────────────────────
     def health(self) -> HealthStatus:
-        if self._client is None:
-            return HealthStatus(healthy=False, error="not connected")
+        try:
+            response = httpx.get(f"{self.base_url}/api/version", timeout=PROBE_TIMEOUT_S)
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            return HealthStatus(healthy=False, error=f"unreachable: {exc}")
+        loaded = self._loaded_model()
+        if loaded is None:
+            return HealthStatus(
+                healthy=True, model_loaded=False, device="not_loaded", num_ctx=self.num_ctx
+            )
+        size = int(loaded.get("size") or 0)
+        vram = int(loaded.get("size_vram") or 0)
+        if size and vram >= size:
+            device = "gpu"
+        elif vram:
+            device = "partial"
+        else:
+            device = "cpu"
         return HealthStatus(
             healthy=True,
             model_loaded=True,
-            device=f"cuda:{self.gpu_uuid or 'auto'}",
+            device=device,
             num_ctx=self.num_ctx,
+            error=None if device == "gpu" else f"model running on {device}",
         )
 
+    def _loaded_model(self) -> dict[str, Any] | None:
+        try:
+            response = httpx.get(f"{self.base_url}/api/ps", timeout=PROBE_TIMEOUT_S)
+            response.raise_for_status()
+            models = response.json().get("models", [])
+        except (httpx.HTTPError, ValueError):
+            return None
+        for model in models:
+            name = str(model.get("name") or model.get("model") or "")
+            if name == self.model_id or name.startswith(self.model_id):
+                found: dict[str, Any] = model
+                return found
+        return None
+
     def inventory(self) -> list[ModelProfile]:
+        try:
+            response = httpx.get(f"{self.base_url}/api/tags", timeout=PROBE_TIMEOUT_S)
+            response.raise_for_status()
+            models = response.json().get("models", [])
+        except (httpx.HTTPError, ValueError):
+            return []
         return [
             ModelProfile(
-                id=self.model_id,
-                digest="",
+                id=str(m.get("name", "")),
+                digest=str(m.get("digest", "")),
                 provider="ollama",
                 num_ctx=self.num_ctx,
             )
+            for m in models
         ]
 
+    # ── generation ────────────────────────────────────────────────────
+    def _payload(self, req: ModelRequest) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "model": req.model_id or self.model_id,
+            "messages": [{"role": m.role, "content": m.content} for m in req.messages],
+            "stream": True,
+            "think": req.thinking,
+            "keep_alive": req.keep_alive,
+            "options": {
+                "num_ctx": req.num_ctx,
+                "num_predict": req.num_predict,
+                "temperature": req.temperature,
+            },
+        }
+        if req.tools:
+            payload["tools"] = list(req.tools)
+        if req.stop:
+            payload["options"]["stop"] = list(req.stop)
+        if req.response_format is not None:
+            payload["format"] = req.response_format
+        return payload
+
     async def generate(self, req: ModelRequest) -> AsyncIterator[ModelChunk]:
-        """Stream chat completions. Raises NotImplementedError — Phase 2."""
-        if req.request_id:  # always true; keeps the async-generator shape
-            raise NotImplementedError("OllamaAdapter.generate implemented in Phase 2")
-        yield ModelChunk(kind="error")  # pragma: no cover - unreachable
+        deadline = time.monotonic() + req.deadline_ms / 1000.0
+        timeout = httpx.Timeout(connect=5.0, read=self._read_timeout_s, write=10.0, pool=5.0)
+        try:
+            async with (
+                httpx.AsyncClient(
+                    base_url=self.base_url, timeout=timeout, transport=self._transport
+                ) as client,
+                client.stream("POST", "/api/chat", json=self._payload(req)) as response,
+            ):
+                self._inflight[req.request_id] = response
+                if response.status_code != 200:
+                    body = (await response.aread()).decode("utf-8", errors="replace")
+                    yield ModelChunk(
+                        kind="error", text=f"HTTP {response.status_code}: {body[:500]}"
+                    )
+                    return
+                async for line in response.aiter_lines():
+                    if time.monotonic() >= deadline:
+                        yield ModelChunk(kind="error", text=f"timeout after {req.deadline_ms}ms")
+                        return
+                    if not line.strip():
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    message = item.get("message", {})
+                    if message.get("thinking"):
+                        yield ModelChunk(kind="thinking", text=str(message["thinking"]))
+                    if message.get("content"):
+                        yield ModelChunk(kind="delta", text=str(message["content"]))
+                    for call in message.get("tool_calls") or []:
+                        yield ModelChunk(kind="tool_call", tool_call=dict(call.get("function", {})))
+                    if item.get("done"):
+                        yield ModelChunk(
+                            kind="usage",
+                            prompt_tokens=item.get("prompt_eval_count"),
+                            completion_tokens=item.get("eval_count"),
+                        )
+                        yield ModelChunk(
+                            kind="done", finish_reason=str(item.get("done_reason") or "stop")
+                        )
+                        return
+        except asyncio.CancelledError:
+            raise
+        except httpx.HTTPError as exc:
+            yield ModelChunk(kind="error", text=f"{type(exc).__name__}: {exc}")
+        finally:
+            self._inflight.pop(req.request_id, None)
 
     async def cancel(self, request_id: str) -> None:
-        raise NotImplementedError("OllamaAdapter.cancel implemented in Phase 2")
+        response = self._inflight.get(request_id)
+        if response is not None:
+            await response.aclose()
 
     def close(self) -> None:
-        self._client = None
+        self._inflight.clear()
 
     def server_env(self) -> dict[str, str]:
         """Environment for the Ollama server process (loopback + no-cloud + pin)."""
@@ -85,58 +210,3 @@ class OllamaAdapter(ModelProvider):
         if self.gpu_uuid is not None:
             env["CUDA_VISIBLE_DEVICES"] = self.gpu_uuid
         return env
-
-
-# ──────────────────────────────────────────────────────────────────────
-# Fake provider — TEST ONLY (orion.infrastructure.model.fake_provider)
-# ──────────────────────────────────────────────────────────────────────
-
-
-class FakeModelProvider(ModelProvider):
-    """Scripted, deterministic provider. Used ONLY by tests (tests/fakes)."""
-
-    def __init__(self, script: dict[str, list[dict[str, Any]]] | None = None) -> None:
-        self._script = script or {}
-        self.calls: list[ModelRequest] = []
-
-    def name(self) -> str:
-        return "fake"
-
-    def health(self) -> HealthStatus:
-        return HealthStatus(healthy=True, model_loaded=True, device="fake", num_ctx=8192)
-
-    def inventory(self) -> list[ModelProfile]:
-        return [
-            ModelProfile(
-                id="fake-model",
-                digest="fake-digest",
-                provider="fake",
-                num_ctx=8192,
-                warm_tokens_per_sec=1000.0,
-                first_token_ms=1.0,
-                tool_call_valid_rate=1.0,
-                correct_capability_rate=1.0,
-            )
-        ]
-
-    async def generate(self, req: ModelRequest) -> AsyncIterator[ModelChunk]:
-        self.calls.append(req)
-        chunks = self._script.get(req.model_id)
-        if chunks:
-            for c in chunks:
-                yield ModelChunk(**c)
-            return
-        yield ModelChunk(kind="delta", text="fake response")
-        yield ModelChunk(
-            kind="tool_call",
-            tool_call={"name": "echo", "parameters": {"text": "ok"}},
-            prompt_tokens=10,
-            completion_tokens=5,
-            finish_reason="stop",
-        )
-
-    async def cancel(self, request_id: str) -> None:
-        pass
-
-    def close(self) -> None:
-        pass

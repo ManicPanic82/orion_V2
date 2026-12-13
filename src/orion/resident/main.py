@@ -95,9 +95,22 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(report, indent=2))
             return 0
 
+        from urllib.parse import urlparse
+
+        from orion.infrastructure.model.ollama_adapter import OllamaAdapter
         from orion.resident.runtime import ResidentRuntime
 
-        runtime = ResidentRuntime(config, args.db, args.stop_state, pipe_name=pipe_name)
+        ollama = urlparse(config.model.ollama_host)
+        model = OllamaAdapter(
+            host=ollama.hostname or "127.0.0.1",
+            port=ollama.port or 11434,
+            model_id=config.model.name,
+            gpu_uuid=config.model.gpu_uuid,
+            num_ctx=config.model.num_ctx,
+        )
+        runtime = ResidentRuntime(
+            config, args.db, args.stop_state, pipe_name=pipe_name, model=model
+        )
         print(json.dumps({**report, "serving": pipe_name}), flush=True)
         runtime.run()
         return 0

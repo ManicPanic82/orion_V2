@@ -8,6 +8,7 @@ applied event seq so the displayed state is accurate.
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -74,3 +75,55 @@ def stop_all(pipe_name: str | None = None, timeout_s: float = 2.0) -> bool:
     """Ask the resident to persist the stopped state (Stop button path)."""
     response = send_op("stop", pipe_name, timeout_s)
     return bool(response and response.get("ok"))
+
+
+class ChatClient:
+    """One poll-based chat turn over the resident pipe."""
+
+    def __init__(self, pipe_name: str | None = None) -> None:
+        self.pipe_name = pipe_name or resident_pipe_name()
+        self.request_id = uuid.uuid4().hex
+        self.cursor = 0
+        self.state = "idle"  # idle | running | done | error | cancelled
+        self.conversation_id: str | None = None
+        self.error: str | None = None
+        self.usage: dict[str, Any] = {}
+
+    def start(self, message: str, conversation_id: str | None = None) -> bool:
+        response = send_op(
+            "chat_start",
+            self.pipe_name,
+            timeout_s=1.0,
+            request_id=self.request_id,
+            message=message,
+            conversation_id=conversation_id,
+        )
+        if not response or not response.get("ok"):
+            self.state = "error"
+            self.error = str((response or {}).get("error", "resident not reachable"))
+            return False
+        self.state = "running"
+        return True
+
+    def poll(self) -> list[str]:
+        response = send_op(
+            "chat_poll",
+            self.pipe_name,
+            timeout_s=1.0,
+            request_id=self.request_id,
+            cursor=self.cursor,
+        )
+        if not response or not response.get("ok"):
+            self.state = "error"
+            self.error = str((response or {}).get("error", "resident not reachable"))
+            return []
+        self.cursor = int(response["cursor"])
+        self.state = str(response["state"])
+        self.conversation_id = response.get("conversation_id") or self.conversation_id
+        self.error = response.get("error")
+        self.usage = response.get("usage") or {}
+        chunks: list[str] = response["chunks"]
+        return chunks
+
+    def cancel(self) -> None:
+        send_op("cancel", self.pipe_name, timeout_s=1.0, request_id=self.request_id)

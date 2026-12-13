@@ -43,8 +43,8 @@ def test_main_window_constructs_offscreen(app) -> None:
     window = MainWindow()
     try:
         assert window.windowTitle() == "Orion"
-        # RULE-B: Phase 1 shell exposes Activity + Settings only.
-        assert window._stack.count() == 2
+        # RULE-B: Phase 2 shell exposes Chat + Activity + Settings.
+        assert window._stack.count() == 3
     finally:
         window.close()
         app.processEvents()
@@ -137,4 +137,45 @@ def test_close_hides_to_tray_instead_of_quitting(app) -> None:
         window._allow_close = True
         assert window.close() is True
     finally:
+        app.processEvents()
+
+
+class _FakeChatClient:
+    def __init__(self, pipe_name=None) -> None:
+        self.state = "running"
+        self.conversation_id = None
+        self.error = None
+        self._batches = [["Hel", "lo"], [" world"]]
+
+    def start(self, message, conversation_id=None) -> bool:
+        return True
+
+    def poll(self):
+        if self._batches:
+            return self._batches.pop(0)
+        self.state = "done"
+        self.conversation_id = "cnv_test"
+        return []
+
+    def cancel(self) -> None:
+        self.state = "cancelled"
+
+
+def test_chat_page_streams_chunks_offscreen(app, monkeypatch) -> None:
+    from orion.ui import chat as chat_module
+
+    monkeypatch.setattr(chat_module, "ChatClient", _FakeChatClient)
+    page = chat_module.ChatPage("orion-test-pipe")
+    try:
+        page._input.setText("hello")
+        page.send_message()
+        assert page._client is not None
+        page.poll()
+        page.poll()
+        page.poll()
+        assert "Hello world" in page._transcript.toPlainText()
+        assert page._client is None
+        assert page._send.isEnabled()
+    finally:
+        page.deleteLater()
         app.processEvents()
