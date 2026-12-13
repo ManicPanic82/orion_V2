@@ -5,6 +5,7 @@ objectives, tasks, plans, snapshots.
 Migration 002: action_records table + audit indexes.
 Migration 003: memory + verification tables.
 Migration 004: project notes + event retention.
+Migration 005: scheduled_jobs (durable scheduler queue).
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -158,6 +159,25 @@ _MIGRATIONS: list[tuple[int, str]] = [
             max_rows INTEGER NOT NULL DEFAULT 100000,
             applied_at TEXT NOT NULL
         );
+        """,
+    ),
+    (
+        5,
+        """
+        CREATE TABLE IF NOT EXISTS scheduled_jobs (
+            id TEXT PRIMARY KEY,
+            job_type TEXT NOT NULL,
+            run_at REAL NOT NULL,
+            priority INTEGER NOT NULL DEFAULT 5,
+            payload TEXT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            attempts INTEGER NOT NULL DEFAULT 0,
+            last_error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_due
+            ON scheduled_jobs(status, run_at, priority);
         """,
     ),
 ]
