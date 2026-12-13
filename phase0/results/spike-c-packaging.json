@@ -1,0 +1,46 @@
+{
+  "suite": "orion.phase0.spike_c_packaging",
+  "schema_version": 1,
+  "recorded_at": "2026-12-13T18:21:39.846368+00:00",
+  "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "pyinstaller_build": "packaging/orion.spec (one-folder: Orion.exe + OrionResident.exe + OrionSupervisor.exe)",
+  "overall": "PASSED",
+  "checks": {
+    "packaged_sqlite_dll": {
+      "path": "dist\\Orion\\_internal\\sqlite3.dll",
+      "sha256": "1f6993a4eb45403b6bf7145a1f08193634aea21b69b84ee8ce5ce2861e7ac94d",
+      "vendored_sha256": "1f6993a4eb45403b6bf7145a1f08193634aea21b69b84ee8ce5ce2861e7ac94d",
+      "matches_vendored": true
+    },
+    "packaged_resident": {
+      "pipe_name": "orion-spikec-aad09326",
+      "exit_code": 0,
+      "status": {
+        "op": "status",
+        "ok": true,
+        "sqlite_version": "3.55.0",
+        "schema_version": 4,
+        "stopped": false,
+        "pid": 5284,
+        "build": "orion-dev/1.0 proto1"
+      },
+      "stop_ok": true,
+      "stopped_state_persisted": true,
+      "shutdown_ok": true,
+      "sqlite_meets_floor": true,
+      "stdout_head": [
+        "{\"sqlite_version\": \"3.55.0\", \"schema_version\": 4, \"migrated_to\": 4, \"stopped\": false, \"unknown_actions\": [], \"serving\": \"orion-spikec-aad09326\"}"
+      ]
+    },
+    "packaged_ui_smoke": {
+      "command": "Orion.exe --smoke (QT_QPA_PLATFORM=offscreen)",
+      "exit_code": 0,
+      "stderr_tail": []
+    },
+    "packaged_supervisor": {
+      "command": "OrionSupervisor.exe status",
+      "exit_code": 0,
+      "stdout": "{\"stopped\": false}"
+    }
+  }
+}

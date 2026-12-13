@@ -33,3 +33,14 @@ def loads(data: bytes) -> dict[str, Any]:
 
 def dumps(envelope: dict[str, Any]) -> bytes:
     return json.dumps(envelope, separators=(",", ":")).encode("utf-8")
+
+
+def unpack(data: bytes) -> dict[str, Any]:
+    """Inverse of pack(): validate the length prefix, then parse the JSON."""
+    if len(data) < 4:
+        raise ValueError(f"Frame too short: {len(data)} bytes")
+    length = unpack_length(data[:4])
+    payload = data[4:]
+    if len(payload) != length:
+        raise ValueError(f"Frame length mismatch: prefix {length}, payload {len(payload)}")
+    return loads(payload)

@@ -3,7 +3,7 @@
   "schema_version": 2,
   "recorded_at": "2026-12-12",
   "overall": "NOT_PASSED",
-  "note": "Phase 0 gate evidence record (ADR-003). Spike A + Spike B executed 2026-12-12 on the target host via a dedicated pinned Ollama instance (http://127.0.0.1:11435, CUDA_VISIBLE_DEVICES=<GTX 1660 UUID>); the main Ollama service on 11434 was left untouched. Six of eight criteria pass on measured evidence. The gate still FAILS overall on two criteria, recorded honestly below: first_token_2k_prompt (measured ~7.2 s vs ≤3 s required) and sqlite_version (host runtimes below the 3.51.3 floor; packaging bundle still pending). Per PLAN.md, gate failure changes model/quant/context/scope BEFORE task-engine work; no criterion is waived silently.",
+  "note": "Phase 0 gate evidence record (ADR-003). Spike A + Spike B executed 2026-12-12 on the target host via a dedicated pinned Ollama instance (http://127.0.0.1:11435, CUDA_VISIBLE_DEVICES=<GTX 1660 UUID>); the main Ollama service on 11434 was left untouched. Spike C (packaging, DACL) executed 2026-12-13. Nine of ten criteria pass on measured evidence. The gate still FAILS overall on first_token_2k_prompt (measured ~7.2 s vs ≤3 s required, re-measured unchanged on a quiet host). Per PLAN.md, gate failure changes model/quant/context/scope BEFORE task-engine work; no criterion is waived silently.",
   "criteria": [
     {
       "id": "gpu_1660_execution",
@@ -44,8 +44,20 @@
     {
       "id": "sqlite_version",
       "requirement": "SQLite runtime at least 3.51.3 (WAL-reset corruption fix), asserted at bootstrap/CI/packaging",
-      "status": "FAILED_ON_HOST_RUNTIME",
-      "evidence": "Unchanged: Python 3.11.9 -> SQLite 3.45.1, Python 3.12.10 -> 3.49.1 (both < 3.51.3); no newer Python installed on host (py -0p shows only 3.11/3.12). resident fails closed via require_sqlite_version. Packaging must bundle a verified sqlite3.dll >= 3.51.3 (or pinned pysqlite3-binary) per ADR-006/028 — still pending (Spike C packaging)."
+      "status": "PASSED_PACKAGED_RUNTIME",
+      "evidence": "Official sqlite.org win-x64 DLL 3.55.0 (>= 3.51.3 floor) vendored at vendor/sqlite3/sqlite3.dll: archive SHA3-256 matched the published value, DLL sha256 1f6993a4...ac94d, libversion_number 3055000 verified. PyInstaller one-folder build (packaging/orion.spec) swaps it in; dist/_internal/sqlite3.dll is byte-identical and the packaged resident reports sqlite_version 3.55.0 at bootstrap (phase0/results/spike-c-packaging.json). Host dev runtimes remain below the floor (3.45.1 / 3.49.1) and the resident fails closed there by design (require_sqlite_version); CI wiring of the assertion is part of the still-pending Windows CI item."
+    },
+    {
+      "id": "dacl",
+      "requirement": "Pipe DACL denies other users/NETWORK; no Everyone/Users/ANONYMOUS grants",
+      "status": "PASSED",
+      "evidence": "Server pipe DACL read back = exactly SYSTEM + Administrators + current user (owner = current user); a token restricted to Everyone is denied ERROR_ACCESS_DENIED; an SMB/network client (\\\\localhost\\IPC$ and \\\\127.0.0.1\\IPC$) is denied ERROR_ACCESS_DENIED (PIPE_REJECT_REMOTE_CLIENTS); a normal client connects. Tests: tests/security/test_pipe_dacl.py (marker security). The packaged resident served the same pipe in phase0/results/spike-c-packaging.json."
+    },
+    {
+      "id": "spike_c_packaging",
+      "requirement": "Resident + PySide6 window over the DACL pipe, PyInstaller one-folder, clean install/launch",
+      "status": "PASSED",
+      "evidence": "phase0/results/spike-c-packaging.json (overall PASSED): one-folder dist with orion.exe (UI) + orion-resident.exe sharing _internal; packaged resident bootstrapped (SQLite 3.55.0, schema 4), completed the HMAC handshake over the pipe, answered status/stop, persisted the stopped state, shut down cleanly (exit 0); packaged UI launched offscreen (--smoke) and exited 0. Rebuild reproducible via packaging/orion.spec + scripts/verify_packaged_runtime.py."
     },
     {
       "id": "heretic_import",
@@ -130,7 +142,12 @@
     {
       "suite": "orion.phase0.first_token_diagnostic",
       "results_file": "phase0/results/first-token-diagnostic.json",
-      "summary": "Distinct ~2k prompts: prompt ingestion ~240 tok/s both modes; think=false first piece 8.2/9.1 s; identical-prompt repeat 0.079 s excluded as prefix-cache hit."
+      "summary": "Distinct ~2k prompts: prompt ingestion ~240 tok/s both modes; think=false first piece 8.2/9.1 s; identical-prompt repeat 0.079 s excluded as prefix-cache hit. Quiet-host re-check 2026-12-13: 240-248 tok/s, unchanged."
+    },
+    {
+      "suite": "orion.phase0.spike_c_packaging",
+      "results_file": "phase0/results/spike-c-packaging.json",
+      "summary": "PyInstaller one-folder (orion.exe + orion-resident.exe). Packaged sqlite3.dll byte-identical to the vendored 3.55.0. Packaged resident: bootstrap SQLite 3.55.0, schema 4, pipe handshake, status/stop answered, stop state persisted, shutdown clean, exit 0. Packaged UI: offscreen smoke exit 0."
     }
   ],
   "recommendation": {
@@ -138,10 +155,9 @@
     "gate_decision_needed": "first_token_2k_prompt is the only model/hardware criterion that fails. The quiet-host sensitivity check was completed 2026-12-13 with no material change (~245 tok/s uncached prompt ingestion), so contention is ruled out. Remaining options for the gate review (PLAN.md: change model/quant/context/scope BEFORE task engine): (a) renegotiate the criterion to reflect measured prompt-ingestion physics (e.g. ≤3 s for ≤700-token uncached prompts, with the ~2k figure recorded as informational and mitigated by prefix caching/streaming UX); or (b) evaluate a smaller/faster model. Do not mark PASSED without new evidence."
   },
   "next_actions": [
-    "Gate review decision on first_token_2k_prompt (see recommendation.gate_decision_needed); optionally re-measure first-token on a quiet GPU first.",
-    "Bundle verified sqlite3 >= 3.51.3 in packaging (Spike C / ADR-006/028); re-record runtime version at bootstrap.",
-    "Spike C: resident + PySide6 window over custom-DACL pipe, PyInstaller one-folder (packaging must carry the SQLite floor fix).",
+    "Gate review decision on first_token_2k_prompt (see recommendation.gate_decision_needed); the quiet-host re-measure is done and changed nothing.",
+    "Wire the SQLite version assertion into Windows CI once CI exists (Phase 0 item 11); the packaged runtime is now verified at 3.55.0.",
     "Decide ADR-011 licence before R1 (unchanged blocker).",
-    "Stop the dedicated benchmark instance on 127.0.0.1:11435 when no longer needed (main service on 11434 untouched); the User-scope CUDA_VISIBLE_DEVICES pin remains for future launches."
+    "Dedicated benchmark instance on 127.0.0.1:11435 is stopped (main service on 11434 untouched); the User-scope CUDA_VISIBLE_DEVICES pin remains for future launches."
   ]
 }

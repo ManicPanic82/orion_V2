@@ -31,7 +31,7 @@ dev = [
     "mypy==2.4.0",
     "ruff==0.17.1",
     "alembic==1.14.0",
-    "PyInstaller==6.11.1",
+    "PyInstaller==6.22.3",
     "pytest-cov==5.0.0",
 ]
 
@@ -53,6 +53,27 @@ strict = true
 warn_unreachable = true
 disallow_any_generics = true
 exclude = ["eval_cases", "dist", "build"]
+
+# pywin32 ships no type stubs; treat its modules as Any at the boundary.
+[[tool.mypy.overrides]]
+module = [
+    "win32api",
+    "win32con",
+    "win32event",
+    "win32file",
+    "win32gui",
+    "win32pipe",
+    "win32process",
+    "win32security",
+    "win32service",
+    "win32serviceutil",
+    "win32com.*",
+    "win32comext.*",
+    "pywintypes",
+    "pythoncom",
+    "winerror",
+]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

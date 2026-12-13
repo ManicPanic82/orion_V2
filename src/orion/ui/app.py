@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QMainWindow,
     QStackedWidget,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -41,22 +42,48 @@ class MainWindow(QMainWindow):
         self._settings = QLabel("Settings")
         self._stack.addWidget(self._activity)
         self._stack.addWidget(self._settings)
-        root.addWidget(self._stack, 1)
 
         rail.currentRowChanged.connect(self._stack.setCurrentIndex)
         rail.setCurrentRow(0)
 
+        # Resident status line (Spike C: shown from the DACL pipe).
+        self._resident_status = QLabel("Resident: not connected")
+        container = QWidget(self)
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._stack)
+        layout.addWidget(self._resident_status)
+        root.addWidget(container, 1)
+
+    def set_resident_status(self, text: str) -> None:
+        self._resident_status.setText(text)
+
 
 class Application:
-    def run(self) -> int:
+    def run(self, argv: list[str] | None = None) -> int:
         import sys
 
-        app = QApplication(sys.argv)
+        args = argv if argv is not None else sys.argv
+        app = QApplication(args)
         app.setApplicationName("Orion")
         app.setOrganizationName("Orion")
         win = MainWindow()
         win.show()
         win.resize(960, 640)
+
+        from orion.ui.resident_client import fetch_status
+
+        status = fetch_status()
+        if status is not None:
+            win.set_resident_status(
+                f"Resident: connected (SQLite {status.get('sqlite_version')}, "
+                f"schema {status.get('schema_version')}, pid {status.get('pid')})"
+            )
+
+        if "--smoke" in args:
+            from PySide6.QtCore import QTimer
+
+            QTimer.singleShot(500, app.quit)
         return app.exec()
 
 

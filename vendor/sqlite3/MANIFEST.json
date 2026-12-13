@@ -1,0 +1,21 @@
+{
+  "component": "sqlite3.dll (Windows x64)",
+  "version": "3.55.0",
+  "version_number": 3055000,
+  "floor_required": "3.51.3 (version_number 3051003, WAL-reset corruption fix; ADR-006/028)",
+  "source": {
+    "url": "https://www.sqlite.org/2026/sqlite-dll-win-x64-3550000.zip",
+    "download_page": "https://www.sqlite.org/download.html",
+    "archive_bytes": 1482779,
+    "archive_sha3_256": "5f7a30b2c16df8173222e9f2d32713ee894c0b8bc71e378d5880043ed3820a14",
+    "archive_sha3_256_matches_published": true
+  },
+  "dll": {
+    "file": "vendor/sqlite3/sqlite3.dll",
+    "bytes": 3589632,
+    "sha256": "1f6993a4eb45403b6bf7145a1f08193634aea21b69b84ee8ce5ce2861e7ac94d",
+    "verified_with": "ctypes.WinDLL(...).sqlite3_libversion_number() == 3055000 ('3.55.0') on 2026-12-13"
+  },
+  "why_vendored": "Host Python runtimes ship SQLite below the 3.51.3 floor (3.45.1 / 3.49.1). Packaging must bundle this verified DLL so the shipped runtime satisfies the floor; the resident bootstrap refuses to write action records below it (fail closed).",
+  "update_policy": "Replace only with a newer official sqlite.org win-x64 DLL; re-verify the published SHA3-256, the DLL's libversion_number, and re-run the packaged-runtime check (scripts/verify_packaged_runtime.py or equivalent) before committing."
+}
