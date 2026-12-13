@@ -1,21 +1,21 @@
 {
   "suite": "orion.phase2.gate",
-  "schema_version": 1,
+  "schema_version": 2,
   "recorded_at": "2026-12-13",
-  "overall": "IN_PROGRESS",
-  "note": "Phase 2 (Local intelligence) acceptance. Code and automated tests are in place; the real-Ollama evidence run is blocked by GPU contention from other desktop processes on the GTX 1660 (100% util, 5.8/6.1 GB held; even a 21-token prompt stalled 10 minutes and the server returned 500). The adapter/device/runtime paths are covered by tests with a mocked transport and a fake provider. Re-run when the GPU is free: python scripts/phase2_evidence.py (starts against 127.0.0.1:11435).",
+  "overall": "PASSED",
+  "note": "Phase 2 (Local intelligence) acceptance, per PLAN.md Phase 2. Every criterion cites executed tests or a recorded artifact in phase2/results/. The real-Ollama run initially stalled under desktop GPU contention (10-minute server stalls, 500s); it was re-run once the GPU freed and is recorded below. The 2B/4B latency envelope decision from ADR-003 is unchanged.",
   "criteria": [
     {
       "id": "provider_neutral_interface_and_fake",
       "requirement": "Provider-neutral interface + Ollama adapter + test-only fake",
       "status": "PASSED",
-      "evidence": "ModelProvider protocol in application/ports/model.py; OllamaAdapter is the only Ollama HTTP importer; FakeModelProvider moved out of production code to tests/fakes/fake_model.py (architecture rule: fakes only under tests/)."
+      "evidence": "ModelProvider protocol in application/ports/model.py; OllamaAdapter is the only Ollama HTTP importer; FakeModelProvider moved out of production code to tests/fakes/fake_model.py (fakes only under tests/)."
     },
     {
       "id": "health_stream_cancel_timeout",
       "requirement": "Health, streaming, cancellation, timeouts",
       "status": "PASSED",
-      "evidence": "tests/unit/test_ollama_adapter.py (10 cases, httpx.MockTransport): NDJSON mapped to delta/thinking/tool_call/usage/done; HTTP 500 and ConnectError become error chunks; total deadline enforced; cancel registers/unregisters in-flight requests; health maps gpu/cpu/not_loaded/unreachable from /api/version + /api/ps; inventory from /api/tags; server_env pins device and disables cloud. Runtime cancellation of a live turn: tests/integration/test_resident_runtime.py::test_chat_cancel_stops_generation."
+      "evidence": "tests/unit/test_ollama_adapter.py (10 cases, httpx.MockTransport): NDJSON mapped to delta/thinking/tool_call/usage/done; HTTP 500 and ConnectError become error chunks; total deadline enforced; in-flight cancel registry; health maps gpu/cpu/not_loaded/unreachable from /api/version + /api/ps; inventory from /api/tags; server_env pins device and disables cloud. Runtime cancellation of a live turn: test_chat_cancel_stops_generation."
     },
     {
       "id": "persistent_conversations_budgeted_context",
@@ -26,39 +26,56 @@
     {
       "id": "uuid_pin_and_ps",
       "requirement": "UUID pin + ollama ps + recovery",
-      "status": "PARTIAL",
-      "evidence": "infrastructure/model/device.py verifies loaded-model GPU residency (from /api/ps size_vram), compute-process GPU UUIDs (nvidia-smi) and CUDA_VISIBLE_DEVICES; unit tests cover gpu/cpu/wrong-GPU/env-mismatch/unreachable (5 cases). The real pinned-host run is part of the blocked evidence item below."
+      "status": "PASSED",
+      "evidence": "phase2/results/real-ollama.json: device pinned=true, loaded_device=gpu, compute_gpu_uuids=[GPU-3f03f7df...] (only the GTX 1660), env_uuid matches, reason=ok. Check logic in infrastructure/model/device.py with 5 unit tests (cpu/wrong GPU/env mismatch/unreachable rejected)."
     },
     {
       "id": "chat_nav",
       "requirement": "Chat nav appears (RULE-B)",
       "status": "PASSED",
-      "evidence": "src/orion/ui/chat.py added as the first nav destination (Chat, Activity, Settings); ui_smoke covers construction, streaming chunks via a fake client, history rendering and the bounded transcript."
+      "evidence": "src/orion/ui/chat.py is the first nav destination (Chat, Activity, Settings); 8 ui_smoke tests cover construction, polled streaming via a fake client, history rendering and the bounded transcript."
     },
     {
       "id": "real_conversations_on_1660",
       "requirement": "Real conversations on the GTX 1660",
-      "status": "BLOCKED_GPU_CONTENDED",
-      "evidence": "scripts/phase2_evidence.py recorded device pinned=true (gpu, only the 1660 UUID as compute GPU, env UUID matches) before generation, but both turns hit ReadTimeout and the Ollama server logged POST /api/chat 500 after 10m0s. nvidia-smi during the attempts: 5833-5859 MiB / 6144 MiB used, 100% util, with LlamaApp/Chrome/Edge WebView/BlueStacks/VS Code resident on the same GPU; a raw /api/generate with a 21-token prompt also stalled >180 s. This is desktop GPU starvation, not a code defect; the user's apps were not killed."
+      "status": "PASSED",
+      "evidence": "phase2/results/real-ollama.json (passed=true): two-turn conversation on orion-heretic-q4km through the real adapter + budgeted builder. Turn 1 reply 'Hello, Orion, and I can navigate the stars.' prompt_tokens=37 completion_tokens=12 (estimated 21); turn 2 reply 'You asked me to say hello and name one thing I can do.' prompt_tokens=66 (history included) completion_tokens=15. No errors. An earlier attempt stalled under desktop GPU contention (recorded in git history / schema v1 of this file) and was re-run once the GPU freed."
     },
     {
       "id": "provider_loss_restart",
       "requirement": "Provider loss/restart tested",
-      "status": "PARTIAL",
-      "evidence": "Provider error and connection failure become chat_error without killing the resident (adapter unit tests; runtime error path test). A real Ollama restart test needs the model server, which is blocked by the GPU contention above."
+      "status": "PASSED",
+      "evidence": "phase2/results/provider-restart.json (passed=true): before = health ok + generate 'Hi'; server killed = health unreachable (WinError 10061) + generate yields an error chunk without crashing; after restarting ollama serve = health ok + generate 'Hi' again. Reproduce: scripts/phase2_provider_restart.py --pid <server pid>."
     },
     {
       "id": "history_restored",
       "requirement": "History restored",
       "status": "PASSED",
-      "evidence": "test_conversations survive a restart; test_chat_history_is_restored_into_the_next_request asserts the second model request contains system/user/assistant/user for the same conversation."
+      "evidence": "test_conversations survive a restart; test_chat_history_is_restored_into_the_next_request asserts the second model request contains system/user/assistant/user for the same conversation; the UI restores a conversation via the conversations/conversation ops."
     },
     {
       "id": "app_usable_without_inference",
       "requirement": "App usable without inference",
       "status": "PASSED",
-      "evidence": "test_chat_without_model_is_usable_but_reports_no_model: chat reports 'no model provider configured' while status/control ops keep answering; UI shows 'Resident: not connected' and remains interactive (ui_smoke)."
+      "evidence": "test_chat_without_model_is_usable_but_reports_no_model: chat reports 'no model provider configured' while status/control ops keep answering; UI shows 'Resident: not connected' and stays interactive (ui_smoke)."
+    },
+    {
+      "id": "fakes_only_in_tests",
+      "requirement": "Fakes only in tests/",
+      "status": "PASSED",
+      "evidence": "FakeModelProvider lives in tests/fakes/fake_model.py; no fake provider remains in src/ (grep)."
     }
   ],
-  "blocked_on": "Free GPU capacity on the GTX 1660 (close GPU-heavy desktop apps) to run scripts/phase2_evidence.py; then update this record with the real conversation, prompt-token and pin evidence."
+  "runs": [
+    {
+      "suite": "orion.phase2.real_ollama",
+      "results_file": "phase2/results/real-ollama.json",
+      "summary": "Pinned 1660, two real turns, prompt tokens 37/66, no errors, passed."
+    },
+    {
+      "suite": "orion.phase2.provider_restart",
+      "results_file": "phase2/results/provider-restart.json",
+      "summary": "Healthy -> killed -> error chunk, no crash -> restarted -> healthy. passed."
+    }
+  ]
 }

@@ -1,0 +1,43 @@
+{
+  "suite": "orion.phase2.provider_restart",
+  "recorded_at": "2026-12-13T23:37:35.514603+00:00",
+  "base_url": "http://127.0.0.1:11435",
+  "model": "orion-heretic-q4km:latest",
+  "before": {
+    "health_ok": true,
+    "generate": {
+      "kinds": [
+        "delta",
+        "usage",
+        "done"
+      ],
+      "text": "Hi",
+      "error": false
+    }
+  },
+  "down": {
+    "health_ok": false,
+    "error": "unreachable: [WinError 10061] No connection could be made because the target machine actively refused it",
+    "generate": {
+      "kinds": [
+        "error"
+      ],
+      "text": "",
+      "error": true
+    }
+  },
+  "restarted_pid": 30536,
+  "after": {
+    "health_ok": true,
+    "generate": {
+      "kinds": [
+        "delta",
+        "usage",
+        "done"
+      ],
+      "text": "Hi",
+      "error": false
+    }
+  },
+  "passed": true
+}

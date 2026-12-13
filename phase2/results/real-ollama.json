@@ -1,6 +1,6 @@
 {
   "suite": "orion.phase2.real_ollama",
-  "recorded_at": "2026-12-13T23:11:53.178552+00:00",
+  "recorded_at": "2026-12-13T23:36:59.891841+00:00",
   "base_url": "http://127.0.0.1:11435",
   "model": "orion-heretic-q4km:latest",
   "num_ctx": 8192,
@@ -16,20 +16,17 @@
     "reason": "ok"
   },
   "turn_1": {
-    "reply": "",
-    "prompt_tokens": null,
-    "completion_tokens": null,
+    "reply": "Hello, Orion, and I can navigate the stars.",
+    "prompt_tokens": 37,
+    "completion_tokens": 12,
     "estimated_prompt_tokens": 21,
     "num_predict": 1024
   },
   "turn_2": {
-    "reply": "",
-    "prompt_tokens": null,
-    "completion_tokens": null
+    "reply": "You asked me to say hello and name one thing I can do.",
+    "prompt_tokens": 66,
+    "completion_tokens": 15
   },
-  "errors": [
-    "ReadTimeout: ",
-    "ReadTimeout: "
-  ],
-  "passed": false
+  "errors": [],
+  "passed": true
 }
