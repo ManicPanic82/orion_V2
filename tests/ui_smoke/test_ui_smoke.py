@@ -104,3 +104,37 @@ def test_tray_builder_is_safe_when_tray_unavailable(app) -> None:
         window._allow_close = True
         window.close()
         app.processEvents()
+
+
+def test_tray_menu_wires_actions(app, monkeypatch) -> None:
+    from orion.ui import app as ui_app
+
+    calls: list[str] = []
+    monkeypatch.setattr(ui_app, "send_op", lambda op, *a, **k: calls.append(op))
+    window = ui_app.MainWindow()
+    try:
+        menu = ui_app.build_tray_menu(window)
+        labels = [action.text() for action in menu.actions()]
+        assert labels == ["Open Orion", "Pause", "Resume", "Stop", "Quit Orion UI"]
+        for label in ("Pause", "Resume", "Stop"):
+            next(a for a in menu.actions() if a.text() == label).trigger()
+        assert calls == ["pause", "resume", "stop"]
+    finally:
+        window._allow_close = True
+        window.close()
+        app.processEvents()
+
+
+def test_close_hides_to_tray_instead_of_quitting(app) -> None:
+    from orion.ui.app import MainWindow
+
+    window = MainWindow()
+    window.set_tray(object())  # any tray presence changes close semantics
+    window.show()
+    try:
+        assert window.close() is False  # closeEvent ignored, window hidden
+        assert not window.isVisible()
+        window._allow_close = True
+        assert window.close() is True
+    finally:
+        app.processEvents()

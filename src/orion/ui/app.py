@@ -29,12 +29,8 @@ from orion.ui.resident_client import ResidentMonitor, ResidentState, send_op
 MAX_ACTIVITY_ROWS = 200
 
 
-def build_tray(window: MainWindow) -> QSystemTrayIcon | None:
-    """Tray icon with Open/Pause/Resume/Stop/Quit actions (None if unavailable)."""
-    if not QSystemTrayIcon.isSystemTrayAvailable():
-        return None
-    tray = QSystemTrayIcon(window.windowIcon(), window)
-    tray.setToolTip("Orion")
+def build_tray_menu(window: MainWindow) -> QMenu:
+    """Tray menu: Open / Pause / Resume / Stop / Quit UI (always constructible)."""
     menu = QMenu()
     actions: list[tuple[str, Any]] = [
         ("Open Orion", window.showNormal),
@@ -47,7 +43,16 @@ def build_tray(window: MainWindow) -> QSystemTrayIcon | None:
         action = QAction(label, menu)
         action.triggered.connect(handler)
         menu.addAction(action)
-    tray.setContextMenu(menu)
+    return menu
+
+
+def build_tray(window: MainWindow) -> QSystemTrayIcon | None:
+    """Tray icon with the menu above (None when no system tray exists)."""
+    if not QSystemTrayIcon.isSystemTrayAvailable():
+        return None
+    tray = QSystemTrayIcon(window.windowIcon(), window)
+    tray.setToolTip("Orion")
+    tray.setContextMenu(build_tray_menu(window))
     tray.activated.connect(
         lambda reason: (
             window.showNormal() if reason == QSystemTrayIcon.ActivationReason.Trigger else None
