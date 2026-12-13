@@ -6,6 +6,7 @@ Migration 002: action_records table + audit indexes.
 Migration 003: memory + verification tables.
 Migration 004: project notes + event retention.
 Migration 005: scheduled_jobs (durable scheduler queue).
+Migration 006: action_records.job_id (link an action to its scheduled job).
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -178,6 +179,13 @@ _MIGRATIONS: list[tuple[int, str]] = [
         );
         CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_due
             ON scheduled_jobs(status, run_at, priority);
+        """,
+    ),
+    (
+        6,
+        """
+        ALTER TABLE action_records ADD COLUMN job_id TEXT;
+        CREATE INDEX IF NOT EXISTS idx_action_records_job ON action_records(job_id);
         """,
     ),
 ]

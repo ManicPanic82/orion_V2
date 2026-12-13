@@ -246,9 +246,12 @@ def test_low_battery_pauses_the_runtime(
 ) -> None:
     _runtime, pipe_name, _db = runtime_env
     monkeypatch.setattr("orion.resident.runtime.is_low_battery", lambda: True)
-    _wait_until(lambda: _request(pipe_name, {"op": "status"})["paused"] is True)
-    events = _events_since(pipe_name, 0)
-    assert any(
-        e["event_type"] == "RuntimePaused" and e["payload"].get("reason") == "low_battery"
-        for e in events
+    # Wait on the durable event, not just the flag: the flag is set before
+    # the event commits, so polling status alone can race the journal write.
+    _wait_until(
+        lambda: any(
+            e["event_type"] == "RuntimePaused" and e["payload"].get("reason") == "low_battery"
+            for e in _events_since(pipe_name, 0)
+        )
     )
+    assert _request(pipe_name, {"op": "status"})["paused"] is True

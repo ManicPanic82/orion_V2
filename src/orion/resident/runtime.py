@@ -49,6 +49,7 @@ from orion.shared.enums import SourceLabel
 from orion.supervisor.stop_controller import StopController
 
 TICK_SECONDS = 0.2
+MAX_IDLE_TICK_SECONDS = 1.0  # back off when idle: keeps resident <1% CPU
 MAX_EVENT_OUTPUT_CHARS = 2000
 
 
@@ -200,6 +201,43 @@ class ResidentRuntime:
             user_visible=True,
         )
 
+    def recover_actions(self) -> list[str]:
+        """A persisted DISPATCHED action after a crash is UNKNOWN (ROADMAP §4.7).
+
+        The outcome cannot be assumed: mark UNKNOWN, persist, and record it.
+        Reconciliation (capability-specific inspection) resolves it later;
+        nothing resumes silently.
+        """
+        from orion.infrastructure.persistence.sqlite.uow import UnitOfWork
+        from orion.shared.enums import ActionStatus
+
+        unknown: list[str] = []
+        with UnitOfWork(self.db_path) as uow, uow.transaction():
+            for record in uow.list_actions_by_status(ActionStatus.DISPATCHED.value):
+                record.mark_unknown()
+                uow.write_action(record)
+                uow.write_events(
+                    [
+                        DomainEvent(
+                            aggregate_type="action",
+                            aggregate_id=record.id,
+                            event_type="ActionMarkedUnknown",
+                            payload={
+                                "action_id": record.id,
+                                "capability_id": (
+                                    record.intent.capability_id if record.intent else None
+                                ),
+                                "job_id": record.intent.job_id if record.intent else None,
+                            },
+                            source=SourceLabel.HOST,
+                            created_at=_now_iso(),
+                            user_visible=True,
+                        )
+                    ]
+                )
+                unknown.append(record.id)
+        return unknown
+
     def _emit(
         self,
         event_type: str,
@@ -239,9 +277,15 @@ class ResidentRuntime:
     async def serve(self) -> None:
         self._worker_sem = asyncio.Semaphore(self.config.resources.max_workers)
         interrupted = self.scheduler.recover_interrupted()
+        unknown_actions = self.recover_actions()
         self._emit(
             "RuntimeStarted",
-            {"interrupted_jobs": interrupted, "pid": os.getpid(), "pipe": self.pipe_name},
+            {
+                "interrupted_jobs": interrupted,
+                "unknown_actions": unknown_actions,
+                "pid": os.getpid(),
+                "pipe": self.pipe_name,
+            },
         )
         self._service = ResidentService(self, self.pipe_name, self.install_key)
         pipe_thread = threading.Thread(
@@ -261,28 +305,35 @@ class ResidentRuntime:
             self._emit("RuntimeStopped", {})
 
     async def _tick(self) -> None:
+        delay = TICK_SECONDS
         while True:
             try:
-                await self._process_due()
+                worked = await self._process_due()
             except Exception as exc:  # the resident must survive any single tick
                 print(f"resident tick error: {exc}", file=sys.stderr, flush=True)
-            await asyncio.sleep(TICK_SECONDS)
+                worked = False
+            # Back off while idle so the resident stays <1% CPU; any work
+            # resets to the fast tick.
+            delay = TICK_SECONDS if worked else min(delay * 2, MAX_IDLE_TICK_SECONDS)
+            await asyncio.sleep(delay)
 
-    async def _process_due(self) -> None:
+    async def _process_due(self) -> bool:
+        """Claim and start due jobs. Returns True when there was work."""
         with self._lock:
             if self._paused:
-                return
+                return False
         if self.stop.is_stopped():
-            return
+            return False
         if is_low_battery():
             # Pause + checkpoint on low battery instead of draining it.
             self.pause("low_battery")
-            return
+            return True
         jobs = await asyncio.to_thread(self.scheduler.due, time.time(), 10)
         for job in jobs:
             task = asyncio.create_task(self._run_job(job))
             self._job_tasks.add(task)
             task.add_done_callback(self._job_tasks.discard)
+        return bool(jobs)
 
     async def _run_job(self, job: ScheduledJobRecord) -> None:
         assert self._worker_sem is not None

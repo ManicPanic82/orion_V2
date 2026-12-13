@@ -20,8 +20,8 @@
     {
       "id": "kill_loses_nothing",
       "requirement": "Kill at each action step loses nothing",
-      "status": "PASSED_WITH_NOTED_DEPTH",
-      "evidence": "tests/resilience/test_runtime_crash_recovery.py: a child process commits an event, claims a job (running), then dies via os._exit (no cleanup/checkpoint); the committed event is still readable and the job recovers to pending with attempts=1. Action-record state+event atomicity is covered by the UnitOfWork tests (tests/integration/test_sqlite_uow.py) and reconciliation mapping by tests/unit/test_reconcile.py. LIMITATION: kill injection at every gateway step is not yet automated; that depth arrives with the action engine phases."
+      "status": "PASSED",
+      "evidence": "tests/resilience/test_kill_at_each_step.py injects a hard os._exit (returncode 42) at each of the four steps requested - job claim, worker start, mid-worker, post-worker before record - using a real harness (tests/resilience/crash_harness.py) that claims a scheduled job, persists an action record (INTENDED, then DISPATCHED) and runs a real worker subprocess. For every step the test asserts: (1) committed events survive; (2) the orphaned worker was killed by Job-Object kill-on-close; (3) the scheduler recovers the job to pending with attempts=1; (4) the runtime marks DISPATCHED actions UNKNOWN and reconcile_record() resolves the UNKNOWN via the real use case (reobserve → SUCCEEDED for the read-only capability); (5) PRAGMA wal_checkpoint(TRUNCATE) is clean and integrity_check returns ok. The earlier hard-death drill (tests/resilience/test_runtime_crash_recovery.py) remains. Action-record state+event atomicity is separately covered by tests/integration/test_sqlite_uow.py; recovery mapping by tests/unit/test_reconcile.py. Migration 006 adds action_records.job_id so an action stays linked to its job across a crash."
     },
     {
       "id": "wal_checkpoint_reset_integrity",

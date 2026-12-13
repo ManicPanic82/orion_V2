@@ -9,6 +9,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import asdict
 from pathlib import Path
 from types import TracebackType
+from typing import Any
 
 from orion.domain.action import ActionRecord
 from orion.domain.models import DomainEvent, Objective, Plan, Task
@@ -138,8 +139,8 @@ class UnitOfWork:
             (id, task_id, capability_id, capability_version, args_hash, args_redacted,
              target, precondition, limits, status, exit_code, hashes, counts,
              artifact_id, postcondition, snapshot_id, reconcile_method, reconciled_from,
-             created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             created_at, updated_at, job_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 action.id,
@@ -162,8 +163,39 @@ class UnitOfWork:
                 action.reconciled_from,
                 action.created_at,
                 action.updated_at,
+                intent.job_id if intent else None,
             ),
         )
+
+    _ACTION_COLUMNS = """
+        id, task_id, capability_id, capability_version, args_hash, args_redacted,
+        target, precondition, limits, status, exit_code, hashes, counts,
+        artifact_id, postcondition, snapshot_id, reconcile_method, reconciled_from,
+        created_at, updated_at, job_id
+    """
+
+    def read_action(self, action_id: str) -> ActionRecord | None:
+        row = (
+            self._require_conn()
+            .execute(
+                f"SELECT {self._ACTION_COLUMNS} FROM action_records WHERE id = ?",
+                (action_id,),
+            )
+            .fetchone()
+        )
+        return _row_to_action(row) if row else None
+
+    def list_actions_by_status(self, status: str) -> list[ActionRecord]:
+        rows = (
+            self._require_conn()
+            .execute(
+                f"SELECT {self._ACTION_COLUMNS} FROM action_records WHERE status = ? "
+                "ORDER BY created_at, id",
+                (status,),
+            )
+            .fetchall()
+        )
+        return [_row_to_action(row) for row in rows]
 
     def write_snapshot(
         self,
@@ -226,3 +258,41 @@ def insert_event(conn: sqlite3_mod.Connection, ev: DomainEvent) -> int:
 
 def _json(obj: object) -> str:
     return json.dumps(obj, separators=(",", ":"), sort_keys=True)
+
+
+def _row_to_action(row: tuple[Any, ...]) -> ActionRecord:
+    """Inverse of UnitOfWork.write_action (column order = _ACTION_COLUMNS)."""
+    from orion.domain.action import ActionIntent, Evidence
+    from orion.shared.enums import ActionStatus
+
+    intent = ActionIntent(
+        capability_id=row[2],
+        capability_version=row[3],
+        args_hash=row[4],
+        args_redacted=json.loads(row[5]) if row[5] else {},
+        target=row[6],
+        precondition=json.loads(row[7]) if row[7] else None,
+        limits=json.loads(row[8]) if row[8] else {},
+        job_id=row[20],
+    )
+    evidence = None
+    if any(row[i] is not None for i in (10, 11, 12, 13, 14)):
+        evidence = Evidence(
+            exit_code=row[10],
+            hashes=json.loads(row[11]) if row[11] else {},
+            counts=json.loads(row[12]) if row[12] else {},
+            artifact_id=row[13],
+            postcondition=json.loads(row[14]) if row[14] else None,
+        )
+    return ActionRecord(
+        id=row[0],
+        task_id=row[1],
+        intent=intent,
+        status=ActionStatus(row[9]),
+        evidence=evidence,
+        snapshot_id=row[15],
+        reconcile_method=row[16],
+        reconciled_from=row[17],
+        created_at=row[18],
+        updated_at=row[19],
+    )
