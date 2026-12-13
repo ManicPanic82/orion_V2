@@ -27,7 +27,7 @@
       "id": "first_token_2k_prompt",
       "requirement": "First streamed piece at or below 3 s for the 2k-token prompt gate test",
       "status": "FAILED_MEASURED",
-      "evidence": "Template contract (phase0/results/template-contract-q8_0.json, ~1753-token prompt, temp 0, ctx 8192): Heretic first_piece_s=7.254, stock=7.207 — both >3 s. Supplementary distinct-prompt diagnostic (phase0/results/first-token-diagnostic.json): prompt ingestion ~240 tokens/s in both thinking modes (1654-2390 tokens in 6.8-9.9 s; think=false first piece 8.2/9.1 s). A 0.079 s repeat was an identical-prompt prefix-cache hit and is excluded. Measured on the live desktop with other processes on the 1660 (incl. BlueStacks), so a quiet-host re-measure is a legitimate sensitivity check — but as measured on the target host in its normal state, the criterion fails."
+      "evidence": "Template contract (phase0/results/template-contract-q8_0.json, ~1753-token prompt, temp 0, ctx 8192): Heretic first_piece_s=7.254, stock=7.207 — both >3 s. Supplementary distinct-prompt diagnostic (phase0/results/first-token-diagnostic.json): prompt ingestion ~240 tokens/s in both thinking modes (1654-2390 tokens in 6.8-9.9 s; think=false first piece 8.2/9.1 s). A 0.079 s repeat was an identical-prompt prefix-cache hit and is excluded. Quiet-host sensitivity check re-run 2026-12-13 (BlueStacks idle, GPU 1% before the run, Ollama 0.40.22): 240-248 tokens/s again, no material change — the failure is deterministic on this hardware, not contention. Criterion fails as measured."
     },
     {
       "id": "tool_call_valid_rate",
@@ -135,7 +135,7 @@
   ],
   "recommendation": {
     "production_model_config": "orion-heretic-q4km (Heretic Q4_K_M, digest-pinned), OLLAMA_KV_CACHE_TYPE=q8_0, num_ctx=8192 (validated to 32768), temperature 0 for tool/planning calls. Rationale: Q4_K_M q8_0 matches f16 throughput (49.3 tok/s) with half the KV footprint and full 32k stability; Q5_K_M is slower (43.9 tok/s) with no measured quality advantage in Spike B/template trials (only Q4 was eval'd) — revisit only if a future eval shows a Q5 quality gain.",
-    "gate_decision_needed": "first_token_2k_prompt is the only model/hardware criterion that fails. Options for the gate review (PLAN.md: change model/quant/context/scope BEFORE task engine): (a) re-measure on a quiet GPU (close BlueStacks etc.) as a sensitivity check before any model change; (b) renegotiate the criterion to reflect prompt-ingestion physics at ~240 tok/s uncached (e.g. ≤3 s for ≤700-token uncached prompts, with the 2k figure recorded as informational and mitigated by prefix caching/streaming UX); or (c) evaluate a smaller/faster model. Do not mark PASSED without new evidence."
+    "gate_decision_needed": "first_token_2k_prompt is the only model/hardware criterion that fails. The quiet-host sensitivity check was completed 2026-12-13 with no material change (~245 tok/s uncached prompt ingestion), so contention is ruled out. Remaining options for the gate review (PLAN.md: change model/quant/context/scope BEFORE task engine): (a) renegotiate the criterion to reflect measured prompt-ingestion physics (e.g. ≤3 s for ≤700-token uncached prompts, with the ~2k figure recorded as informational and mitigated by prefix caching/streaming UX); or (b) evaluate a smaller/faster model. Do not mark PASSED without new evidence."
   },
   "next_actions": [
     "Gate review decision on first_token_2k_prompt (see recommendation.gate_decision_needed); optionally re-measure first-token on a quiet GPU first.",

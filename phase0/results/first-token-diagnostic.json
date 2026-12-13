@@ -16,5 +16,20 @@
   "excluded_observation": {
     "description": "Repeating the identical contract prompt with think=true after a think=false run returned first_piece_s=0.079 — an Ollama prefix-cache hit on the identical prompt. Excluded as not comparable to an uncached 2k prompt."
   },
-  "conclusion": "Prompt ingestion measured at roughly 240 tokens/s (1654-2390 token prompts in 6.8-9.9 s) in both thinking modes. The ≤3 s first-token criterion needs ≥~585 tokens/s prompt ingestion at 1753 tokens and fails as measured. Caveat: measured on the live desktop host with other processes resident on the GTX 1660 (incl. BlueStacks; GPU util 88% at diagnostic end), which may depress prompt-eval throughput; a quiet-host re-measure is a recommended sensitivity check, not a basis to mark the criterion passed."
+  "quiet_host_sensitivity_check": {
+    "recorded_at": "2026-12-13",
+    "ollama_version": "0.40.22",
+    "purpose": "Re-measure on a quieter host (BlueStacks idle, 1660 at 1% util / 696 MiB before the run) to test whether the 2026-12-12 numbers were contention-depressed.",
+    "runs": [
+      {"think": true, "num_predict": 512, "prompt_eval_count": 1904, "prompt_eval_duration_s": 7.73, "first_piece_s": 12.236, "note": "first run includes ~4.5 s cold model load"},
+      {"think": true, "num_predict": 512, "prompt_eval_count": 2390, "prompt_eval_duration_s": 9.74, "first_piece_s": 9.809},
+      {"think": true, "num_predict": 512, "prompt_eval_count": 1654, "prompt_eval_duration_s": 6.67, "first_piece_s": 6.739},
+      {"think": false, "num_predict": 128, "prompt_eval_count": 1995, "prompt_eval_duration_s": 8.30, "first_piece_s": 8.389, "done_reason": "stop"},
+      {"think": false, "num_predict": 128, "prompt_eval_count": 2266, "prompt_eval_duration_s": 9.25, "first_piece_s": 9.307, "done_reason": "stop"}
+    ],
+    "prompt_ingestion_tokens_per_s": [246.3, 245.4, 248.0, 240.4, 245.0],
+    "result": "No material change vs 2026-12-12 (~240-248 tok/s both days). The first-token failure is deterministic on this hardware, not host contention.",
+    "note": "Ollama auto-updated 0.40.21 -> 0.40.22 between sessions. Under 0.40.22 a quantized (q8_0) KV cache requires flash attention to be enabled ('quantized V cache requires flash_attn to be enabled' on load), so the q8_0 production config necessarily runs with FA on; an FA-off comparison would require KV f16 and was not pursued because production uses q8_0."
+  },
+  "conclusion": "Prompt ingestion measured at roughly 240-248 tokens/s (1654-2390 token prompts in 6.7-9.9 s) in both thinking modes, on both 2026-12-12 (loaded host) and 2026-12-13 (quiet host, Ollama 0.40.22). The ≤3 s first-token criterion needs ≥~585 tokens/s prompt ingestion at 1753 tokens and fails as measured. The quiet-host sensitivity check shows no material improvement, so the failure stands as a hardware/config characteristic rather than contention. Renegotiating the criterion or changing model/scope is a gate-review decision; the criterion is not marked passed."
 }
