@@ -27,7 +27,7 @@
       "id": "first_token_2k_prompt",
       "requirement": "First streamed piece at or below 3 s for the 2k-token prompt gate test",
       "status": "FAILED_MEASURED",
-      "evidence": "Template contract (phase0/results/template-contract-q8_0.json, ~1753-token prompt, temp 0, ctx 8192): Heretic first_piece_s=7.254, stock=7.207 — both >3 s. Supplementary distinct-prompt diagnostic (phase0/results/first-token-diagnostic.json): prompt ingestion ~240 tokens/s in both thinking modes (1654-2390 tokens in 6.8-9.9 s; think=false first piece 8.2/9.1 s). A 0.079 s repeat was an identical-prompt prefix-cache hit and is excluded. Quiet-host sensitivity check re-run 2026-12-13 (BlueStacks idle, GPU 1% before the run, Ollama 0.40.22): 240-248 tokens/s again, no material change — the failure is deterministic on this hardware, not contention. Criterion fails as measured."
+      "evidence": "Template contract (phase0/results/template-contract-q8_0.json, ~1753-token prompt, temp 0, ctx 8192): Heretic first_piece_s=7.254, stock=7.207 — both >3 s. Supplementary distinct-prompt diagnostic (phase0/results/first-token-diagnostic.json): prompt ingestion ~240 tokens/s in both thinking modes (1654-2390 tokens in 6.8-9.9 s; think=false first piece 8.2/9.1 s). A 0.079 s repeat was an identical-prompt prefix-cache hit and is excluded. Quiet-host sensitivity check re-run 2026-12-13 (BlueStacks idle, GPU 1% before the run, Ollama 0.40.22): 240-248 tokens/s again, no material change — the failure is deterministic on this hardware, not contention. Alternative measured: qwen3.5:2b ~626 tok/s, first piece 2.82-2.85 s @1750 tokens (would meet the criterion; Spike B 95/100). Criterion fails as measured for the 4B production candidate; no decision recorded yet."
     },
     {
       "id": "tool_call_valid_rate",
@@ -142,7 +142,22 @@
     {
       "suite": "orion.phase0.first_token_diagnostic",
       "results_file": "phase0/results/first-token-diagnostic.json",
-      "summary": "Distinct ~2k prompts: prompt ingestion ~240 tok/s both modes; think=false first piece 8.2/9.1 s; identical-prompt repeat 0.079 s excluded as prefix-cache hit. Quiet-host re-check 2026-12-13: 240-248 tok/s, unchanged."
+      "summary": "Distinct ~2k prompts: prompt ingestion ~240 tok/s both modes; think=false first piece 8.2/9.1 s; identical-prompt repeat 0.079 s excluded as prefix-cache hit. Quiet-host re-check 2026-12-13: 240-248 tok/s, unchanged. qwen3.5:2b comparison: ~626 tok/s, first piece 2.82-2.85 s (meets <=3 s)."
+    },
+    {
+      "suite": "orion.phase0.template_contract",
+      "model": "qwen3.5:2b",
+      "results_file": "phase0/results/template-contract-qwen35-2b.json",
+      "settings": {"temperature": 0, "num_ctx": 8192, "repeats": 5, "kv_cache_type": "q8_0 (server startup)"},
+      "summary": "valid_first 5/5, valid_after_one_repair 5/5, stop_token_leaks 0, cancellation healthy=true, first_token_2k 2.848 s (PASSES <=3 s)."
+    },
+    {
+      "suite": "orion.phase0.spike_b",
+      "model": "qwen3.5:2b",
+      "results_file": "phase0/results/spike-b-qwen35-2b.json",
+      "cases_file": "eval_cases/phase0_spike_b_cases.json",
+      "settings": {"temperature": 0, "think": false, "num_ctx": 8192, "num_predict": 256, "repeats": 5, "case_count": 20},
+      "summary": "correct 95/100 (95%), valid 95/100. Failed case fw-03 (file.write): no tool call 5/5. Above the 90% criterion; below the 4B's 100/100."
     },
     {
       "suite": "orion.phase0.spike_c_packaging",
@@ -152,7 +167,7 @@
   ],
   "recommendation": {
     "production_model_config": "orion-heretic-q4km (Heretic Q4_K_M, digest-pinned), OLLAMA_KV_CACHE_TYPE=q8_0, num_ctx=8192 (validated to 32768), temperature 0 for tool/planning calls. Rationale: Q4_K_M q8_0 matches f16 throughput (49.3 tok/s) with half the KV footprint and full 32k stability; Q5_K_M is slower (43.9 tok/s) with no measured quality advantage in Spike B/template trials (only Q4 was eval'd) — revisit only if a future eval shows a Q5 quality gain.",
-    "gate_decision_needed": "first_token_2k_prompt is the only model/hardware criterion that fails. The quiet-host sensitivity check was completed 2026-12-13 with no material change (~245 tok/s uncached prompt ingestion), so contention is ruled out. Remaining options for the gate review (PLAN.md: change model/quant/context/scope BEFORE task engine): (a) renegotiate the criterion to reflect measured prompt-ingestion physics (e.g. ≤3 s for ≤700-token uncached prompts, with the ~2k figure recorded as informational and mitigated by prefix caching/streaming UX); or (b) evaluate a smaller/faster model. Do not mark PASSED without new evidence."
+    "gate_decision_needed": "first_token_2k_prompt is the only model/hardware criterion that fails for the 4B production candidate. The quiet-host sensitivity check (2026-12-13) showed no material change (~245 tok/s uncached prompt ingestion), ruling out contention. The smaller-model option was then measured: qwen3.5:2b ingests ~626 tok/s and reaches first piece at 2.82-2.85 s for 1750 tokens (meets <=3 s), with template contract 5/5 first-try valid and Spike B 95/100 (vs 100/100 for the 4B; fw-03 returned no tool call 5/5). Options for the gate review (PLAN.md: change model/quant/context/scope BEFORE task engine): (a) keep the 4B and renegotiate the criterion to measured physics (e.g. <=3 s for <=700-token uncached prompts, 2k informational, mitigated by prefix caching/streaming UX); (b) adopt the 2B as primary and accept the measured quality cost plus unmeasured general-task quality; or (c) route short interactive turns to the 2B and keep the 4B for planning/tool work (ADR-024), after per-task eval. Do not mark PASSED without a recorded decision."
   },
   "next_actions": [
     "Gate review decision on first_token_2k_prompt (see recommendation.gate_decision_needed); the quiet-host re-measure is done and changed nothing.",

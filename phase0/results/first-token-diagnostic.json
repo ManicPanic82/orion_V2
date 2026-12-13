@@ -31,5 +31,30 @@
     "result": "No material change vs 2026-12-12 (~240-248 tok/s both days). The first-token failure is deterministic on this hardware, not host contention.",
     "note": "Ollama auto-updated 0.40.21 -> 0.40.22 between sessions. Under 0.40.22 a quantized (q8_0) KV cache requires flash attention to be enabled ('quantized V cache requires flash_attn to be enabled' on load), so the q8_0 production config necessarily runs with FA on; an FA-off comparison would require KV f16 and was not pursued because production uses q8_0."
   },
+  "smaller_model_comparison": {
+    "recorded_at": "2026-12-13",
+    "model": "qwen3.5:2b",
+    "ollama_version": "0.40.22",
+    "warm_runs": [
+      {"prompt_eval_count": 1750, "prompt_eval_duration_s": 2.8, "pp_tok_s": 624, "first_piece_s": 2.829},
+      {"prompt_eval_count": 1750, "prompt_eval_duration_s": 2.79, "pp_tok_s": 628, "first_piece_s": 2.817},
+      {"prompt_eval_count": 1750, "prompt_eval_duration_s": 2.79, "pp_tok_s": 628, "first_piece_s": 2.829}
+    ],
+    "template_contract": {
+      "file": "phase0/results/template-contract-qwen35-2b.json",
+      "valid_first": "5/5",
+      "valid_after_one_repair": "5/5",
+      "stop_token_leaks": 0,
+      "cancellation_healthy": true,
+      "first_piece_s": 2.848
+    },
+    "spike_b": {
+      "file": "phase0/results/spike-b-qwen35-2b.json",
+      "correct": "95/100",
+      "valid": "95/100",
+      "failed_case": "fw-03 (file.write expected): no tool call returned in 5/5 trials"
+    },
+    "result": "The 2B ingests prompts at ~626 tok/s (2.6x the 4B) and meets the <=3 s @2k criterion (2.82-2.85 s). Measured quality cost: Spike B 95/100 vs 100/100 for the 4B. It would pass all Phase 0 model criteria as measured, but general-task quality beyond 20 selection cases is unmeasured."
+  },
   "conclusion": "Prompt ingestion measured at roughly 240-248 tokens/s (1654-2390 token prompts in 6.7-9.9 s) in both thinking modes, on both 2026-12-12 (loaded host) and 2026-12-13 (quiet host, Ollama 0.40.22). The ≤3 s first-token criterion needs ≥~585 tokens/s prompt ingestion at 1753 tokens and fails as measured. The quiet-host sensitivity check shows no material improvement, so the failure stands as a hardware/config characteristic rather than contention. Renegotiating the criterion or changing model/scope is a gate-review decision; the criterion is not marked passed."
 }

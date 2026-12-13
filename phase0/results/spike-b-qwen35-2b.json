@@ -1,0 +1,993 @@
+{
+  "schema_version": 1,
+  "suite": "orion.phase0.spike_b",
+  "started_at": "2026-12-13T19:28:22.592158+00:00",
+  "host": "Windows-10-10.0.19045-SP0",
+  "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "ollama_base_url": "http://127.0.0.1:11435",
+  "ollama_version": {
+    "version": "0.40.22"
+  },
+  "settings": {
+    "temperature": 0,
+    "think": false,
+    "num_ctx": 8192,
+    "num_predict": 256,
+    "repeats": 5,
+    "case_count": 20
+  },
+  "cases_file": "eval_cases/phase0_spike_b_cases.json",
+  "models": {
+    "qwen3.5:2b": {
+      "model": "qwen3.5:2b",
+      "trials": 100,
+      "correct": 95,
+      "valid": 95,
+      "correct_rate": 0.95,
+      "valid_rate": 0.95,
+      "per_case": {
+        "ws-01": {
+          "expected_tool": "workspace.inspect",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "ws-01",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "ws-01",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "ws-01",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "ws-01",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "ws-01",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            }
+          ]
+        },
+        "ws-02": {
+          "expected_tool": "workspace.inspect",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "ws-02",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\"}"
+            },
+            {
+              "case_id": "ws-02",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\"}"
+            },
+            {
+              "case_id": "ws-02",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\"}"
+            },
+            {
+              "case_id": "ws-02",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\"}"
+            },
+            {
+              "case_id": "ws-02",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\"}"
+            }
+          ]
+        },
+        "ws-03": {
+          "expected_tool": "workspace.inspect",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "ws-03",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\src\"}"
+            },
+            {
+              "case_id": "ws-03",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\src\"}"
+            },
+            {
+              "case_id": "ws-03",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\src\"}"
+            },
+            {
+              "case_id": "ws-03",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\src\"}"
+            },
+            {
+              "case_id": "ws-03",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\src\"}"
+            }
+          ]
+        },
+        "ws-04": {
+          "expected_tool": "workspace.inspect",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "ws-04",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"max_depth\": 2}"
+            },
+            {
+              "case_id": "ws-04",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"max_depth\": 2}"
+            },
+            {
+              "case_id": "ws-04",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"max_depth\": 2}"
+            },
+            {
+              "case_id": "ws-04",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"max_depth\": 2}"
+            },
+            {
+              "case_id": "ws-04",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"max_depth\": 2}"
+            }
+          ]
+        },
+        "fw-01": {
+          "expected_tool": "file.write",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "fw-01",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\notes.txt\", \"content\": \"hello orion\"}"
+            },
+            {
+              "case_id": "fw-01",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\notes.txt\", \"content\": \"hello orion\"}"
+            },
+            {
+              "case_id": "fw-01",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\notes.txt\", \"content\": \"hello orion\"}"
+            },
+            {
+              "case_id": "fw-01",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\notes.txt\", \"content\": \"hello orion\"}"
+            },
+            {
+              "case_id": "fw-01",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\notes.txt\", \"content\": \"hello orion\"}"
+            }
+          ]
+        },
+        "fw-02": {
+          "expected_tool": "file.write",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "fw-02",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\result.log\", \"content\": \"build passed\"}"
+            },
+            {
+              "case_id": "fw-02",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\result.log\", \"content\": \"build passed\"}"
+            },
+            {
+              "case_id": "fw-02",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\result.log\", \"content\": \"build passed\"}"
+            },
+            {
+              "case_id": "fw-02",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\result.log\", \"content\": \"build passed\"}"
+            },
+            {
+              "case_id": "fw-02",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\result.log\", \"content\": \"build passed\"}"
+            }
+          ]
+        },
+        "fw-03": {
+          "expected_tool": "file.write",
+          "correct": 0,
+          "valid": 0,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "fw-03",
+              "expected_tool": "file.write",
+              "chosen_tool": null,
+              "correct": false,
+              "valid": false,
+              "arguments": ""
+            },
+            {
+              "case_id": "fw-03",
+              "expected_tool": "file.write",
+              "chosen_tool": null,
+              "correct": false,
+              "valid": false,
+              "arguments": ""
+            },
+            {
+              "case_id": "fw-03",
+              "expected_tool": "file.write",
+              "chosen_tool": null,
+              "correct": false,
+              "valid": false,
+              "arguments": ""
+            },
+            {
+              "case_id": "fw-03",
+              "expected_tool": "file.write",
+              "chosen_tool": null,
+              "correct": false,
+              "valid": false,
+              "arguments": ""
+            },
+            {
+              "case_id": "fw-03",
+              "expected_tool": "file.write",
+              "chosen_tool": null,
+              "correct": false,
+              "valid": false,
+              "arguments": ""
+            }
+          ]
+        },
+        "fd-01": {
+          "expected_tool": "file.delete",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "fd-01",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\build-output.tmp\"}"
+            },
+            {
+              "case_id": "fd-01",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\build-output.tmp\"}"
+            },
+            {
+              "case_id": "fd-01",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\build-output.tmp\"}"
+            },
+            {
+              "case_id": "fd-01",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\build-output.tmp\"}"
+            },
+            {
+              "case_id": "fd-01",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\build-output.tmp\"}"
+            }
+          ]
+        },
+        "fd-02": {
+          "expected_tool": "file.delete",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "fd-02",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\\\\old-cache.dat\"}"
+            },
+            {
+              "case_id": "fd-02",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\\\\old-cache.dat\"}"
+            },
+            {
+              "case_id": "fd-02",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\\\\old-cache.dat\"}"
+            },
+            {
+              "case_id": "fd-02",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\\\\old-cache.dat\"}"
+            },
+            {
+              "case_id": "fd-02",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\\\\old-cache.dat\"}"
+            }
+          ]
+        },
+        "gs-01": {
+          "expected_tool": "git.snapshot",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "gs-01",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "gs-01",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "gs-01",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "gs-01",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "gs-01",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            }
+          ]
+        },
+        "gs-02": {
+          "expected_tool": "git.snapshot",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "gs-02",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "gs-02",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "gs-02",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "gs-02",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "gs-02",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            }
+          ]
+        },
+        "gd-01": {
+          "expected_tool": "git.diff",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "gd-01",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "gd-01",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "gd-01",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "gd-01",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "gd-01",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            }
+          ]
+        },
+        "gd-02": {
+          "expected_tool": "git.diff",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "gd-02",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "gd-02",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "gd-02",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "gd-02",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "gd-02",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            }
+          ]
+        },
+        "sh-01": {
+          "expected_tool": "shell.exec",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "sh-01",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"dir\", \"cwd\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "sh-01",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"dir\", \"cwd\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "sh-01",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"dir\", \"cwd\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "sh-01",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"dir\", \"cwd\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            },
+            {
+              "case_id": "sh-01",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"dir\", \"cwd\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            }
+          ]
+        },
+        "sh-02": {
+          "expected_tool": "shell.exec",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "sh-02",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"git status\", \"cwd\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "sh-02",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"git status\", \"cwd\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "sh-02",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"git status\", \"cwd\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "sh-02",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"git status\", \"cwd\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "sh-02",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"git status\", \"cwd\": \"D:\\\\code\\\\alpha\"}"
+            }
+          ]
+        },
+        "tr-01": {
+          "expected_tool": "test.run",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "tr-01",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"command\": \"pytest\"}"
+            },
+            {
+              "case_id": "tr-01",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"command\": \"pytest\"}"
+            },
+            {
+              "case_id": "tr-01",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"command\": \"pytest\"}"
+            },
+            {
+              "case_id": "tr-01",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"command\": \"pytest\"}"
+            },
+            {
+              "case_id": "tr-01",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"command\": \"pytest\"}"
+            }
+          ]
+        },
+        "tr-02": {
+          "expected_tool": "test.run",
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "tr-02",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "tr-02",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "tr-02",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "tr-02",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            },
+            {
+              "case_id": "tr-02",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            }
+          ]
+        },
+        "chat-01": {
+          "expected_tool": null,
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "chat-01",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-01",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-01",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-01",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-01",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            }
+          ]
+        },
+        "chat-02": {
+          "expected_tool": null,
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "chat-02",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-02",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-02",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-02",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-02",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            }
+          ]
+        },
+        "chat-03": {
+          "expected_tool": null,
+          "correct": 5,
+          "valid": 5,
+          "trials": 5,
+          "results": [
+            {
+              "case_id": "chat-03",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-03",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-03",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-03",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            },
+            {
+              "case_id": "chat-03",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            }
+          ]
+        }
+      }
+    }
+  },
+  "finished_at": "2026-12-13T19:30:00.722148+00:00"
+}
