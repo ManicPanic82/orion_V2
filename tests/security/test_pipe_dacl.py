@@ -72,9 +72,14 @@ def test_restricted_token_without_granted_sid_is_denied() -> None:
 def test_network_context_is_denied() -> None:
     """PIPE_REJECT_REMOTE_CLIENTS: an SMB (network logon) client is refused."""
     name = _unique_pipe()
+    unreachable = (
+        winerror.ERROR_BAD_NETPATH,
+        winerror.ERROR_BAD_NET_NAME,
+        winerror.ERROR_NETWORK_UNREACHABLE,
+    )
     with PipeServer(name):
         for path in (rf"\\localhost\IPC$\{name}", rf"\\127.0.0.1\IPC$\{name}"):
-            with pytest.raises(pywintypes.error) as excinfo:
+            try:
                 win32file.CreateFile(
                     path,
                     win32file.GENERIC_READ | win32file.GENERIC_WRITE,
@@ -84,7 +89,12 @@ def test_network_context_is_denied() -> None:
                     0,
                     None,
                 )
-            assert excinfo.value.winerror == winerror.ERROR_ACCESS_DENIED
+            except pywintypes.error as exc:
+                if exc.winerror in unreachable:
+                    pytest.skip(f"SMB stack unavailable on this host: {exc.winerror}")
+                assert exc.winerror == winerror.ERROR_ACCESS_DENIED
+            else:
+                pytest.fail(f"network client connected to {path}")
 
 
 def test_normal_client_connects() -> None:

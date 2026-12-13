@@ -31,6 +31,16 @@
     "result": "No material change vs 2026-12-12 (~240-248 tok/s both days). The first-token failure is deterministic on this hardware, not host contention.",
     "note": "Ollama auto-updated 0.40.21 -> 0.40.22 between sessions. Under 0.40.22 a quantized (q8_0) KV cache requires flash attention to be enabled ('quantized V cache requires flash_attn to be enabled' on load), so the q8_0 production config necessarily runs with FA on; an FA-off comparison would require KV f16 and was not pursued because production uses q8_0."
   },
+  "adopted_envelope_probe": {
+    "recorded_at": "2026-12-13",
+    "purpose": "Evidence for the revised envelope adopted in ADR-003 (<=3 s first piece for uncached prompts up to ~700 tokens). Warm distinct ~674-token prompts, model=orion-heretic-q4km:latest, K/V q8_0 instance.",
+    "runs": [
+      {"prompt_eval_count": 674, "prompt_eval_duration_s": 2.66, "pp_tok_s": 254, "first_piece_s": 2.698},
+      {"prompt_eval_count": 674, "prompt_eval_duration_s": 2.65, "pp_tok_s": 254, "first_piece_s": 2.707},
+      {"prompt_eval_count": 674, "prompt_eval_duration_s": 2.65, "pp_tok_s": 254, "first_piece_s": 2.691}
+    ],
+    "result": "All three runs at or below 3 s."
+  },
   "smaller_model_comparison": {
     "recorded_at": "2026-12-13",
     "model": "qwen3.5:2b",

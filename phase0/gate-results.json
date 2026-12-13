@@ -2,8 +2,22 @@
   "suite": "orion.phase0.gate",
   "schema_version": 2,
   "recorded_at": "2026-12-12",
-  "overall": "NOT_PASSED",
-  "note": "Phase 0 gate evidence record (ADR-003). Spike A + Spike B executed 2026-12-12 on the target host via a dedicated pinned Ollama instance (http://127.0.0.1:11435, CUDA_VISIBLE_DEVICES=<GTX 1660 UUID>); the main Ollama service on 11434 was left untouched. Spike C (packaging, DACL) executed 2026-12-13. Nine of ten criteria pass on measured evidence. The gate still FAILS overall on first_token_2k_prompt (measured ~7.2 s vs ≤3 s required, re-measured unchanged on a quiet host). Per PLAN.md, gate failure changes model/quant/context/scope BEFORE task-engine work; no criterion is waived silently.",
+  "overall": "GO_WITH_REVISED_LATENCY_ENVELOPE",
+  "overall_original_criteria": "NOT_PASSED (first_token_2k_prompt)",
+  "gate_decision": {
+    "decided_at": "2026-12-13",
+    "authority": "product owner delegated the decision to the implementation agent ('you decide the best action to take')",
+    "decision": "GO: keep Heretic Q4_K_M as primary; adopt a revised latency envelope (<=3 s first streamed piece for uncached prompts up to ~700 tokens, measured 2.69-2.71 s at 674 tokens); keep the original <=3 s @2k criterion recorded as FAILED; document qwen3.5:2b as a latency fallback only.",
+    "rationale": [
+      "The 4B is the only candidate at 100/100 Spike B and 32k-stable at ~49 tok/s.",
+      "The only way measured to meet the original criterion is a 2B-class model: 95/100 Spike B, unmeasured general quality.",
+      "Both models cannot stay resident on 6 GB, so per-task routing would add multi-second model swaps on the same GPU.",
+      "The criterion's intent (interactive responsiveness) is met for ordinary uncached prompts up to ~700 tokens; longer prompts are mitigated by streaming and prefix caching."
+    ],
+    "accepted_risk": "~7 s first piece for ~2k-token uncached prompts.",
+    "adr": "docs/adr/003-phase-0-gate-go-no-go-record.md"
+  },
+  "note": "Phase 0 gate evidence record (ADR-003). Spike A + Spike B executed 2026-12-12 on the target host via a dedicated pinned Ollama instance (http://127.0.0.1:11435, CUDA_VISIBLE_DEVICES=<GTX 1660 UUID>); the main Ollama service on 11434 was left untouched. Spike C (packaging, DACL) executed 2026-12-13. The original first_token_2k_prompt criterion FAILED (measured ~7.2 s vs ≤3 s required, unchanged on a quiet host) and is kept as failed. Per PLAN.md, gate failure changes model/quant/context/scope BEFORE task-engine work: ADR-003 records the GO decision with a revised latency envelope, and every other criterion passes on measured evidence. No criterion is waived silently.",
   "criteria": [
     {
       "id": "gpu_1660_execution",
@@ -28,6 +42,12 @@
       "requirement": "First streamed piece at or below 3 s for the 2k-token prompt gate test",
       "status": "FAILED_MEASURED",
       "evidence": "Template contract (phase0/results/template-contract-q8_0.json, ~1753-token prompt, temp 0, ctx 8192): Heretic first_piece_s=7.254, stock=7.207 — both >3 s. Supplementary distinct-prompt diagnostic (phase0/results/first-token-diagnostic.json): prompt ingestion ~240 tokens/s in both thinking modes (1654-2390 tokens in 6.8-9.9 s; think=false first piece 8.2/9.1 s). A 0.079 s repeat was an identical-prompt prefix-cache hit and is excluded. Quiet-host sensitivity check re-run 2026-12-13 (BlueStacks idle, GPU 1% before the run, Ollama 0.40.22): 240-248 tokens/s again, no material change — the failure is deterministic on this hardware, not contention. Alternative measured: qwen3.5:2b ~626 tok/s, first piece 2.82-2.85 s @1750 tokens (would meet the criterion; Spike B 95/100). Criterion fails as measured for the 4B production candidate; no decision recorded yet."
+    },
+    {
+      "id": "first_token_revised_envelope_700",
+      "requirement": "Adopted 2026-12-13 (ADR-003): first streamed piece at or below 3 s for uncached prompts up to ~700 tokens (original <=3 s @2k criterion remains recorded as failed above)",
+      "status": "PASSED",
+      "evidence": "Warm distinct prompts on the pinned instance: 674 prompt tokens, first_piece_s 2.698 / 2.707 / 2.691 (pp ~254 tok/s). Recorded in phase0/results/first-token-diagnostic.json (adopted_envelope_probe)."
     },
     {
       "id": "tool_call_valid_rate",
@@ -170,8 +190,8 @@
     "gate_decision_needed": "first_token_2k_prompt is the only model/hardware criterion that fails for the 4B production candidate. The quiet-host sensitivity check (2026-12-13) showed no material change (~245 tok/s uncached prompt ingestion), ruling out contention. The smaller-model option was then measured: qwen3.5:2b ingests ~626 tok/s and reaches first piece at 2.82-2.85 s for 1750 tokens (meets <=3 s), with template contract 5/5 first-try valid and Spike B 95/100 (vs 100/100 for the 4B; fw-03 returned no tool call 5/5). Options for the gate review (PLAN.md: change model/quant/context/scope BEFORE task engine): (a) keep the 4B and renegotiate the criterion to measured physics (e.g. <=3 s for <=700-token uncached prompts, 2k informational, mitigated by prefix caching/streaming UX); (b) adopt the 2B as primary and accept the measured quality cost plus unmeasured general-task quality; or (c) route short interactive turns to the 2B and keep the 4B for planning/tool work (ADR-024), after per-task eval. Do not mark PASSED without a recorded decision."
   },
   "next_actions": [
-    "Gate review decision on first_token_2k_prompt (see recommendation.gate_decision_needed); the quiet-host re-measure is done and changed nothing.",
-    "Wire the SQLite version assertion into Windows CI once CI exists (Phase 0 item 11); the packaged runtime is now verified at 3.55.0.",
+    "Gate decision recorded (GO with revised latency envelope, ADR-003); Phase 1 may proceed.",
+    "Wire the SQLite version assertion into Windows CI (Phase 0 item 11); the packaged runtime is verified at 3.55.0.",
     "Decide ADR-011 licence before R1 (unchanged blocker).",
     "Dedicated benchmark instance on 127.0.0.1:11435 is stopped (main service on 11434 untouched); the User-scope CUDA_VISIBLE_DEVICES pin remains for future launches."
   ]

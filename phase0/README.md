@@ -1,6 +1,6 @@
 # Phase 0 Spike A — model import and hardware benchmark
 
-**Status:** Spike A + Spike B executed 2026-12-12 (Heretic Q4_K_M/Q5_K_M imported, GPU pin verified, full sweep, template contract, 20-case eval — raw results in `results/`). Spike C executed 2026-12-13 (one-folder packaging with verified SQLite 3.55.0, DACL pipe, packaged resident + UI verified). Gate still NOT PASSED on one criterion: first-token ≤3 s @2k (measured ~7.2 s, unchanged on a quiet host). See `gate-results.json`.  
+**Status:** Spike A + Spike B executed 2026-12-12 (Heretic Q4_K_M/Q5_K_M imported, GPU pin verified, full sweep, template contract, 20-case eval — raw results in `results/`). Spike C executed 2026-12-13 (one-folder packaging with verified SQLite 3.55.0, DACL pipe, packaged resident + UI verified). Gate DECIDED 2026-12-13: **GO** with a revised latency envelope (ADR-003); the original ≤3 s @2k first-token criterion remains recorded as failed (measured ~7.2 s). See `gate-results.json`.  
 **Scope:** model artifact integrity, text-only import, GPU pinning, context/KV/quantisation sweep, latency/throughput/VRAM, and SQLite version evidence.
 
 ## Important constraints
