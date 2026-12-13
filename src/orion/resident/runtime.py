@@ -30,6 +30,13 @@ from typing import Any
 from orion.config import OrionConfig
 from orion.domain.models import DomainEvent, Limits
 from orion.infrastructure.ipc.pipe import PIPE_ERROR, PipeClient
+from orion.infrastructure.os.windows.notify import (
+    NOTIFY_DONE,
+    NOTIFY_STUCK,
+    Notification,
+    Notifier,
+)
+from orion.infrastructure.os.windows.stay_awake import StayAwake, is_low_battery
 from orion.infrastructure.persistence.sqlite.event_journal import EventJournal, append_event
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
 from orion.infrastructure.persistence.sqlite.scheduled_jobs import (
@@ -59,12 +66,14 @@ class ResidentRuntime:
         stop_state_path: Path,
         pipe_name: str | None = None,
         install_key: bytes | None = None,
+        worker_module_root: str = "orion.capabilities",
     ) -> None:
         self.config = config
         self.db_path = db_path
         self.stop_state_path = stop_state_path
         self.pipe_name = pipe_name or config.ipc.pipe_name
         self.install_key = install_key
+        self.worker_module_root = worker_module_root
         self.scheduler = SqliteScheduler(db_path)
         self.journal = EventJournal(db_path)
         self.stop = StopController(stop_state_path)
@@ -78,6 +87,8 @@ class ResidentRuntime:
         self._shutdown = threading.Event()
         self._started = time.monotonic()
         self._service: ResidentService | None = None
+        self._awake = StayAwake()
+        self._notifier = Notifier(self._on_notification)
 
     # ── control plane (thread-safe; called from the pipe thread) ──────
     def status(self) -> dict[str, Any]:
@@ -97,6 +108,7 @@ class ResidentRuntime:
             "running_jobs": running,
             "last_event_seq": self.journal.last_seq(),
             "uptime_s": round(time.monotonic() - self._started, 1),
+            "stay_awake": self._awake.is_active,
         }
 
     def health(self) -> dict[str, Any]:
@@ -111,6 +123,7 @@ class ResidentRuntime:
             "running_jobs",
             "last_event_seq",
             "uptime_s",
+            "stay_awake",
         )
         return {
             "op": "health",
@@ -120,11 +133,13 @@ class ResidentRuntime:
             **{key: status[key] for key in keys},
         }
 
-    def pause(self) -> dict[str, Any]:
+    def pause(self, reason: str = "user") -> dict[str, Any]:
         with self._lock:
+            already = self._paused
             self._paused = True
-        self._emit("RuntimePaused", {})
-        return {"op": "pause", "ok": True, "paused": True}
+        if not already:
+            self._emit("RuntimePaused", {"reason": reason})
+        return {"op": "pause", "ok": True, "paused": True, "reason": reason}
 
     def resume(self) -> dict[str, Any]:
         with self._lock:
@@ -162,7 +177,42 @@ class ResidentRuntime:
             "last_seq": self.journal.last_seq(),
         }
 
-    def _emit(self, event_type: str, payload: dict[str, Any]) -> int:
+    def notify(
+        self,
+        kind: str,
+        title: str = "",
+        body: str = "",
+        objective_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Raise one of the 3 notification kinds (resident-side, UI-independent)."""
+        try:
+            notification = Notification(kind, objective_id=objective_id, title=title, body=body)
+        except ValueError as exc:
+            return {"op": "notify", "ok": False, "error": str(exc)}
+        self._notifier.send(notification)
+        return {"op": "notify", "ok": True, "kind": kind}
+
+    def _on_notification(self, notification: Notification) -> None:
+        self._emit(
+            "Notification",
+            notification.to_payload(),
+            notification_kind=notification.kind,
+            user_visible=True,
+        )
+
+    def _emit(
+        self,
+        event_type: str,
+        payload: dict[str, Any],
+        *,
+        notification_kind: str | None = None,
+        user_visible: bool | None = None,
+    ) -> int:
+        visible = (
+            event_type in {"StopRequested", "RuntimeStarted"}
+            if user_visible is None
+            else user_visible
+        )
         return append_event(
             self.db_path,
             DomainEvent(
@@ -172,7 +222,8 @@ class ResidentRuntime:
                 payload=payload,
                 source=SourceLabel.HOST,
                 created_at=_now_iso(),
-                user_visible=event_type in {"StopRequested", "RuntimeStarted"},
+                user_visible=visible,
+                notification_kind=notification_kind,
             ),
         )
 
@@ -223,6 +274,10 @@ class ResidentRuntime:
                 return
         if self.stop.is_stopped():
             return
+        if is_low_battery():
+            # Pause + checkpoint on low battery instead of draining it.
+            self.pause("low_battery")
+            return
         jobs = await asyncio.to_thread(self.scheduler.due, time.time(), 10)
         for job in jobs:
             task = asyncio.create_task(self._run_job(job))
@@ -233,6 +288,9 @@ class ResidentRuntime:
         assert self._worker_sem is not None
         with self._lock:
             self._running_jobs += 1
+            first = self._running_jobs == 1
+        if first:
+            self._awake.request()  # keep the system awake only while work runs
         try:
             async with self._worker_sem:
                 if job.job_type == "run_capability":
@@ -243,15 +301,21 @@ class ResidentRuntime:
                     result = WorkerResult(success=False, error=f"unknown job type {job.job_type!r}")
             if result.success:
                 self.scheduler.complete(job.id, self._job_event(job, "JobSucceeded", result))
+                self._notifier.send(
+                    Notification(NOTIFY_DONE, title=f"Finished: {job.job_type}", body=job.id)
+                )
             else:
-                self.scheduler.fail(
-                    job.id,
-                    result.crash or result.error or "worker failed",
-                    self._job_event(job, "JobFailed", result),
+                failure = result.crash or result.error or "worker failed"
+                self.scheduler.fail(job.id, failure, self._job_event(job, "JobFailed", result))
+                self._notifier.send(
+                    Notification(NOTIFY_STUCK, title=f"Stuck: {job.job_type}", body=failure)
                 )
         finally:
             with self._lock:
                 self._running_jobs -= 1
+                last = self._running_jobs == 0
+            if last:
+                self._awake.release()  # awake is always released
 
     def _execute_capability(self, job: ScheduledJobRecord) -> WorkerResult:
         payload = job.payload
@@ -259,7 +323,11 @@ class ResidentRuntime:
         if not isinstance(entrypoint, str) or not entrypoint:
             return WorkerResult(success=False, error="payload missing entrypoint")
         limits = Limits(timeout_ms=int(payload.get("timeout_ms", Limits().timeout_ms)))
-        worker = ProcessWorker(limits, memory_limit_mb=self.config.resources.worker_memory_limit_mb)
+        worker = ProcessWorker(
+            limits,
+            memory_limit_mb=self.config.resources.worker_memory_limit_mb,
+            module_root=self.worker_module_root,
+        )
         with self._lock:
             self._workers.add(worker)
         try:
@@ -287,7 +355,6 @@ class ResidentRuntime:
             source=SourceLabel.HOST,
             created_at=_now_iso(),
             user_visible=True,
-            notification_kind="done" if result.success else "stuck",
         )
 
     async def _drain_jobs(self) -> None:

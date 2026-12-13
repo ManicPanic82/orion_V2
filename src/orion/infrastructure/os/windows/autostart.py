@@ -38,3 +38,13 @@ def uninstall_autostart() -> None:
         capture_output=True,
         check=False,
     )
+
+
+def autostart_installed() -> bool:
+    result = subprocess.run(
+        ["schtasks", "/query", "/tn", TASK_NAME],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.returncode == 0

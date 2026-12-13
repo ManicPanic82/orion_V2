@@ -19,8 +19,6 @@ from orion.resident.runtime import ResidentRuntime
 
 pytestmark = pytest.mark.integration
 
-KEY = b"k" * 16
-
 
 def _wait_until(predicate: Callable[[], Any | None], timeout: float = 10.0) -> Any:
     deadline = time.monotonic() + timeout
@@ -40,7 +38,7 @@ def _events_since(pipe_name: str, seq: int) -> list[dict[str, Any]]:
 
 def _try_status(pipe_name: str) -> dict[str, Any] | None:
     try:
-        with open_session(pipe_name, timeout_s=0.5, install_key=KEY) as client:
+        with open_session(pipe_name, timeout_s=0.5) as client:
             client.send({"op": "status"})
             return client.recv()
     except Exception:
@@ -49,18 +47,19 @@ def _try_status(pipe_name: str) -> dict[str, Any] | None:
 
 @pytest.fixture
 def runtime_env(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[tuple[ResidentRuntime, str, Path]]:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))  # install.key lives here
     db = tmp_path / "resident.db"
     migrate(db)
     pipe_name = f"orion-rt-{uuid.uuid4().hex[:8]}"
+    kwargs = getattr(request, "param", None) or {}
     runtime = ResidentRuntime(
         OrionConfig(),
         db,
         tmp_path / "stop-state.json",
         pipe_name=pipe_name,
-        install_key=KEY,
+        **kwargs,
     )
     thread = threading.Thread(target=runtime.run, daemon=True)
     thread.start()
@@ -68,7 +67,7 @@ def runtime_env(
     yield runtime, pipe_name, db
     if thread.is_alive():
         try:
-            with open_session(pipe_name, timeout_s=2.0, install_key=KEY) as client:
+            with open_session(pipe_name, timeout_s=2.0) as client:
                 client.send({"op": "shutdown"})
                 client.recv()
         except Exception:
@@ -78,7 +77,7 @@ def runtime_env(
 
 
 def _request(pipe_name: str, message: dict[str, Any]) -> dict[str, Any]:
-    with open_session(pipe_name, timeout_s=5.0, install_key=KEY) as client:
+    with open_session(pipe_name, timeout_s=5.0) as client:
         client.send(message)
         response: dict[str, Any] = client.recv()
         return response
@@ -172,3 +171,80 @@ def test_shutdown_ends_the_loop(runtime_env: tuple[ResidentRuntime, str, Path]) 
     _runtime, pipe_name, _db = runtime_env
     assert _request(pipe_name, {"op": "shutdown"})["ok"] is True
     # The fixture teardown joins the thread and asserts it exited.
+
+
+def test_ui_reconnect_resyncs_accurately(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    """Close/reopen E2E: the UI resyncs from its cursor; work never stops."""
+    from orion.ui.resident_client import ResidentMonitor
+
+    runtime, pipe_name, _db = runtime_env
+    monitor = ResidentMonitor(pipe_name=pipe_name)
+    first = monitor.poll()
+    assert first.connected is True
+    assert first.status is not None
+    assert first.events  # RuntimeStarted at least
+    cursor = monitor.last_seq
+    assert cursor > 0
+
+    # Nothing new: next poll returns no events and the cursor is stable.
+    second = monitor.poll()
+    assert second.connected is True
+    assert second.events == []
+    assert monitor.last_seq == cursor
+
+    # The UI "closes"; work continues in the resident.
+    job = runtime.scheduler.schedule("noop", run_at=time.time() - 1)
+    _wait_until(lambda: _job_done(runtime, job.id))
+
+    # "Reopen" from the old cursor: the missed event is delivered.
+    reopened = ResidentMonitor(pipe_name=pipe_name)
+    reopened.last_seq = cursor
+    third = reopened.poll()
+    assert third.connected is True
+    assert any(e["event_type"] == "JobSucceeded" for e in third.events)
+
+
+@pytest.mark.parametrize("runtime_env", [{"worker_module_root": "tests.fakes"}], indirect=True)
+def test_stay_awake_held_while_work_runs_and_released(
+    runtime_env: tuple[ResidentRuntime, str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(Path(__file__).resolve().parents[2])
+    runtime, pipe_name, _db = runtime_env
+    assert _request(pipe_name, {"op": "status"})["stay_awake"] is False
+
+    job = runtime.scheduler.schedule(
+        "run_capability",
+        run_at=time.time() - 1,
+        payload={"entrypoint": "slow_worker:main", "args": {"seconds": 3}},
+    )
+    _wait_until(lambda: _request(pipe_name, {"op": "status"})["stay_awake"] is True)
+    _wait_until(lambda: _request(pipe_name, {"op": "status"})["stay_awake"] is False, timeout=30)
+    assert runtime.scheduler.get(job.id).status == "done"
+
+
+def test_notifications_for_done_stuck_and_needs_you(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    runtime, pipe_name, _db = runtime_env
+    done = runtime.scheduler.schedule("noop", run_at=time.time() - 1)
+    _wait_until(lambda: _job_done(runtime, done.id))
+    stuck = runtime.scheduler.schedule("run_capability", run_at=time.time() - 1, payload={})
+    _wait_until(lambda: runtime.scheduler.get(stuck.id).status == "failed")
+    assert _request(pipe_name, {"op": "notify", "kind": "needs_you", "title": "Approve?"})["ok"]
+
+    events = _events_since(pipe_name, 0)
+    kinds = {e["notification_kind"] for e in events if e["event_type"] == "Notification"}
+    assert {"done", "stuck", "needs_you"} <= kinds
+
+
+def test_low_battery_pauses_the_runtime(
+    runtime_env: tuple[ResidentRuntime, str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    monkeypatch.setattr("orion.resident.runtime.is_low_battery", lambda: True)
+    _wait_until(lambda: _request(pipe_name, {"op": "status"})["paused"] is True)
+    events = _events_since(pipe_name, 0)
+    assert any(
+        e["event_type"] == "RuntimePaused" and e["payload"].get("reason") == "low_battery"
+        for e in events
+    )

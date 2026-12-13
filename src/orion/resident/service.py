@@ -41,6 +41,14 @@ class ResidentControl(Protocol):
 
     def events_since(self, seq: int, limit: int) -> dict[str, Any]: ...
 
+    def notify(
+        self,
+        kind: str,
+        title: str = "",
+        body: str = "",
+        objective_id: str | None = None,
+    ) -> dict[str, Any]: ...
+
 
 class ResidentService:
     """Serves one client at a time over the resident pipe."""
@@ -119,6 +127,14 @@ class ResidentService:
             seq = int(message.get("seq", 0))
             limit = int(message.get("limit", 500))
             return self.control.events_since(seq, limit)
+        if op == "notify":
+            objective_id = message.get("objective_id")
+            return self.control.notify(
+                str(message.get("kind", "")),
+                str(message.get("title", "")),
+                str(message.get("body", "")),
+                str(objective_id) if objective_id is not None else None,
+            )
         return {"op": "error", "code": "unknown_op", "detail": str(op)}
 
     # -- loop ------------------------------------------------------------

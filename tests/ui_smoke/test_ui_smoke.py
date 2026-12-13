@@ -8,21 +8,99 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
+from orion.ui.resident_client import ResidentState
+
 pytestmark = pytest.mark.ui_smoke
 
 
-def test_main_window_constructs_offscreen():
+@pytest.fixture(scope="module")
+def app():
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 
+    application = QApplication.instance() or QApplication([])
+    yield application
+
+
+def _connected_state(seq: int = 1) -> ResidentState:
+    return ResidentState(
+        connected=True,
+        status={
+            "pid": 123,
+            "paused": False,
+            "stopped": False,
+            "sqlite_version": "3.55.0",
+            "uptime_s": 1.5,
+        },
+        events=[{"seq": seq, "event_type": "JobSucceeded", "created_at": "t"}],
+        last_seq=seq,
+    )
+
+
+def test_main_window_constructs_offscreen(app) -> None:
     from orion.ui.app import MainWindow
 
-    app = QApplication.instance() or QApplication([])
     window = MainWindow()
     try:
         assert window.windowTitle() == "Orion"
         # RULE-B: Phase 1 shell exposes Activity + Settings only.
         assert window._stack.count() == 2
     finally:
+        window.close()
+        app.processEvents()
+
+
+def test_window_renders_disconnected_and_connected(app) -> None:
+    from orion.ui.app import MainWindow
+
+    window = MainWindow()
+    try:
+        window.apply_state(ResidentState(connected=False))
+        assert "not connected" in window._resident_status.text()
+
+        window.apply_state(_connected_state())
+        assert "connected" in window._resident_status.text()
+        assert window._activity_list.count() == 1
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_activity_list_is_bounded(app) -> None:
+    from orion.ui.app import MAX_ACTIVITY_ROWS, MainWindow
+
+    window = MainWindow()
+    try:
+        for seq in range(1, MAX_ACTIVITY_ROWS + 11):
+            window.apply_state(_connected_state(seq))
+        assert window._activity_list.count() == MAX_ACTIVITY_ROWS
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_settings_summary_renders(app) -> None:
+    from orion.ui.app import MainWindow, settings_summary
+
+    window = MainWindow()
+    try:
+        window.set_settings_text(settings_summary())
+        assert "Model:" in window._settings_label.text()
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_tray_builder_is_safe_when_tray_unavailable(app) -> None:
+    from orion.ui.app import MainWindow, build_tray
+
+    window = MainWindow()
+    try:
+        tray = build_tray(window)  # None offscreen; must never raise
+        window.set_tray(tray)
+        if tray is not None:
+            assert tray.contextMenu() is not None
+    finally:
+        window._allow_close = True
         window.close()
         app.processEvents()
