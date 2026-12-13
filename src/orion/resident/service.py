@@ -1,30 +1,45 @@
-"""Resident pipe service (Phase 0 Spike C).
+"""Resident pipe service.
 
 Serves request/response over the DACL-protected named pipe:
 
 1. Handshake (nonce + HMAC proof both ways, keyed by the per-install key
    in ``%LOCALAPPDATA%\\Orion\\install.key``) so only our own binaries can
    drive the resident.
-2. Ops: ``ping``, ``status``, ``stop``, ``shutdown``.
+2. Ops dispatched to a control plane: ``ping``, ``status``, ``health``,
+   ``pause``, ``resume``, ``stop``, ``events`` (resync by seq) and
+   ``shutdown``.
 
 The UI is unelevated and never opens SQLite; it only sends requests here.
-The service is deliberately transport-thin: the resident main wires the
-status provider after bootstrap, so this module can be tested without a
-SQLite runtime at the floor.
+The real control plane is :class:`orion.resident.runtime.ResidentRuntime`;
+tests provide their own.
 """
 
 from __future__ import annotations
 
-import os
-from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from orion.infrastructure.ipc import handshake
 from orion.infrastructure.ipc.pipe import DEFAULT_PIPE_NAME, PIPE_ERROR, PipeServer
 from orion.infrastructure.ipc.session import BUILD
 from orion.shared.version import PROTOCOL_VERSION
-from orion.supervisor.stop_controller import StopController
+
+
+class ResidentControl(Protocol):
+    """Thread-safe surface the pipe thread may call."""
+
+    def status(self) -> dict[str, Any]: ...
+
+    def health(self) -> dict[str, Any]: ...
+
+    def pause(self) -> dict[str, Any]: ...
+
+    def resume(self) -> dict[str, Any]: ...
+
+    def stop_all(self) -> dict[str, Any]: ...
+
+    def shutdown(self) -> dict[str, Any]: ...
+
+    def events_since(self, seq: int, limit: int) -> dict[str, Any]: ...
 
 
 class ResidentService:
@@ -32,13 +47,11 @@ class ResidentService:
 
     def __init__(
         self,
-        status_provider: Callable[[], dict[str, Any]],
-        stop_state_path: Path,
+        control: ResidentControl,
         pipe_name: str = DEFAULT_PIPE_NAME,
         install_key: bytes | None = None,
     ) -> None:
-        self.status_provider = status_provider
-        self.stop_state_path = stop_state_path
+        self.control = control
         self.pipe_name = pipe_name
         self.install_key = install_key
         self._shutdown = False
@@ -78,22 +91,35 @@ class ResidentService:
         try:
             while True:
                 message = conn.recv()
-                op = message.get("op")
-                if op == "ping":
-                    conn.send({"op": "ping", "ok": True})
-                elif op == "status":
-                    conn.send(self.status_provider())
-                elif op == "stop":
-                    state = StopController(self.stop_state_path).stop()
-                    conn.send({"op": "stop", "ok": True, "state": state})
-                elif op == "shutdown":
-                    conn.send({"op": "shutdown", "ok": True})
+                response = self._dispatch(message)
+                conn.send(response)
+                if response.get("op") == "shutdown":
                     self._shutdown = True
                     return
-                else:
-                    conn.send({"op": "error", "code": "unknown_op", "detail": str(op)})
         except PIPE_ERROR:
             return  # client closed the pipe
+
+    def _dispatch(self, message: dict[str, Any]) -> dict[str, Any]:
+        op = message.get("op")
+        if op == "ping":
+            return {"op": "ping", "ok": True}
+        if op == "status":
+            return self.control.status()
+        if op == "health":
+            return self.control.health()
+        if op == "pause":
+            return self.control.pause()
+        if op == "resume":
+            return self.control.resume()
+        if op == "stop":
+            return self.control.stop_all()
+        if op == "shutdown":
+            return self.control.shutdown()
+        if op == "events":
+            seq = int(message.get("seq", 0))
+            limit = int(message.get("limit", 500))
+            return self.control.events_since(seq, limit)
+        return {"op": "error", "code": "unknown_op", "detail": str(op)}
 
     # -- loop ------------------------------------------------------------
     def serve_forever(self) -> None:
@@ -102,8 +128,6 @@ class ResidentService:
                 server.accept()
                 try:
                     self._handle_client(server)
-                except PIPE_ERROR:
-                    pass  # client vanished; keep serving
                 finally:
                     server.disconnect()
 
@@ -115,25 +139,3 @@ class ResidentService:
                 self._handle_client(server)
             finally:
                 server.disconnect()
-
-
-def default_status_provider(db_path: Path, stop_state_path: Path) -> Callable[[], dict[str, Any]]:
-    """Status payload for the UI: versions, stop state, pid. Read-only."""
-    import sqlite3
-
-    from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
-    from orion.resident.bootstrap import read_stop_state
-
-    def status() -> dict[str, Any]:
-        stop = read_stop_state(stop_state_path)
-        return {
-            "op": "status",
-            "ok": True,
-            "sqlite_version": sqlite3.sqlite_version,
-            "schema_version": get_schema_version(db_path),
-            "stopped": bool(stop.get("stopped", False)),
-            "pid": os.getpid(),
-            "build": BUILD,
-        }
-
-    return status

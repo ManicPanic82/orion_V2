@@ -1,0 +1,327 @@
+"""ResidentRuntime — one asyncio loop owning scheduling, workers and control.
+
+Threading model:
+
+- the asyncio loop runs in the resident's main thread;
+- the pipe service runs in a daemon thread and calls the thread-safe
+  control methods (status/health/pause/resume/stop/shutdown/events);
+- capability workers run the blocking subprocess runner in the loop's
+  default executor (``asyncio.to_thread``), capped by
+  ``resources.max_workers``.
+
+Durable state lives in SQLite: the scheduler queue and the event outbox.
+Job completion and its event commit in one transaction.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sqlite3
+import sys
+import threading
+import time
+from contextlib import suppress
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from orion.config import OrionConfig
+from orion.domain.models import DomainEvent, Limits
+from orion.infrastructure.ipc.pipe import PIPE_ERROR, PipeClient
+from orion.infrastructure.persistence.sqlite.event_journal import EventJournal, append_event
+from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
+from orion.infrastructure.persistence.sqlite.scheduled_jobs import (
+    ScheduledJobRecord,
+    SqliteScheduler,
+)
+from orion.infrastructure.workers.runner import ProcessWorker, WorkerResult
+from orion.resident.service import ResidentService
+from orion.shared.enums import SourceLabel
+from orion.supervisor.stop_controller import StopController
+
+TICK_SECONDS = 0.2
+MAX_EVENT_OUTPUT_CHARS = 2000
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+class ResidentRuntime:
+    """The resident's asyncio loop and its control plane."""
+
+    def __init__(
+        self,
+        config: OrionConfig,
+        db_path: Path,
+        stop_state_path: Path,
+        pipe_name: str | None = None,
+        install_key: bytes | None = None,
+    ) -> None:
+        self.config = config
+        self.db_path = db_path
+        self.stop_state_path = stop_state_path
+        self.pipe_name = pipe_name or config.ipc.pipe_name
+        self.install_key = install_key
+        self.scheduler = SqliteScheduler(db_path)
+        self.journal = EventJournal(db_path)
+        self.stop = StopController(stop_state_path)
+        self.loop = asyncio.new_event_loop()
+        self._lock = threading.Lock()
+        self._paused = False
+        self._running_jobs = 0
+        self._workers: set[ProcessWorker] = set()
+        self._job_tasks: set[asyncio.Task[None]] = set()
+        self._worker_sem: asyncio.Semaphore | None = None
+        self._shutdown = threading.Event()
+        self._started = time.monotonic()
+        self._service: ResidentService | None = None
+
+    # ── control plane (thread-safe; called from the pipe thread) ──────
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            paused = self._paused
+            running = self._running_jobs
+        return {
+            "op": "status",
+            "ok": True,
+            "pid": os.getpid(),
+            "pipe_name": self.pipe_name,
+            "sqlite_version": sqlite3.sqlite_version,
+            "schema_version": get_schema_version(self.db_path),
+            "stopped": self.stop.is_stopped(),
+            "paused": paused,
+            "pending_jobs": self.scheduler.pending_count(),
+            "running_jobs": running,
+            "last_event_seq": self.journal.last_seq(),
+            "uptime_s": round(time.monotonic() - self._started, 1),
+        }
+
+    def health(self) -> dict[str, Any]:
+        status = self.status()
+        keys = (
+            "pid",
+            "sqlite_version",
+            "schema_version",
+            "stopped",
+            "paused",
+            "pending_jobs",
+            "running_jobs",
+            "last_event_seq",
+            "uptime_s",
+        )
+        return {
+            "op": "health",
+            "ok": True,
+            "sqlite_ok": True,  # bootstrap asserted the floor before serving
+            "loop_alive": not self._shutdown.is_set(),
+            **{key: status[key] for key in keys},
+        }
+
+    def pause(self) -> dict[str, Any]:
+        with self._lock:
+            self._paused = True
+        self._emit("RuntimePaused", {})
+        return {"op": "pause", "ok": True, "paused": True}
+
+    def resume(self) -> dict[str, Any]:
+        with self._lock:
+            self._paused = False
+        self.stop.clear()  # explicit user action is the only way out of stopped
+        self._emit("RuntimeResumed", {})
+        return {"op": "resume", "ok": True, "paused": False, "stopped": False}
+
+    def stop_all(self) -> dict[str, Any]:
+        state = self.stop.stop()
+        with self._lock:
+            self._paused = True
+            workers = list(self._workers)
+        for worker in workers:
+            worker.cancel()
+        self._emit("StopRequested", {"cancelled_workers": len(workers)})
+        return {
+            "op": "stop",
+            "ok": True,
+            "stopped": True,
+            "cancelled_workers": len(workers),
+            "state": state,
+        }
+
+    def shutdown(self) -> dict[str, Any]:
+        self._emit("RuntimeShutdownRequested", {})
+        self._shutdown.set()
+        return {"op": "shutdown", "ok": True}
+
+    def events_since(self, seq: int, limit: int) -> dict[str, Any]:
+        return {
+            "op": "events",
+            "ok": True,
+            "events": self.journal.since(seq, limit),
+            "last_seq": self.journal.last_seq(),
+        }
+
+    def _emit(self, event_type: str, payload: dict[str, Any]) -> int:
+        return append_event(
+            self.db_path,
+            DomainEvent(
+                aggregate_type="runtime",
+                aggregate_id="resident",
+                event_type=event_type,
+                payload=payload,
+                source=SourceLabel.HOST,
+                created_at=_now_iso(),
+                user_visible=event_type in {"StopRequested", "RuntimeStarted"},
+            ),
+        )
+
+    # ── loop ──────────────────────────────────────────────────────────
+    def run(self) -> None:
+        """Blocking: run the resident until shutdown."""
+        asyncio.set_event_loop(self.loop)
+        try:
+            self.loop.run_until_complete(self.serve())
+        finally:
+            self.loop.close()
+
+    async def serve(self) -> None:
+        self._worker_sem = asyncio.Semaphore(self.config.resources.max_workers)
+        interrupted = self.scheduler.recover_interrupted()
+        self._emit(
+            "RuntimeStarted",
+            {"interrupted_jobs": interrupted, "pid": os.getpid(), "pipe": self.pipe_name},
+        )
+        self._service = ResidentService(self, self.pipe_name, self.install_key)
+        pipe_thread = threading.Thread(
+            target=self._service.serve_forever, name="orion-pipe", daemon=True
+        )
+        pipe_thread.start()
+        ticker = asyncio.create_task(self._tick())
+        try:
+            await asyncio.to_thread(self._shutdown.wait)
+        finally:
+            ticker.cancel()
+            with suppress(asyncio.CancelledError):
+                await ticker
+            await self._drain_jobs()
+            self._unblock_pipe()
+            pipe_thread.join(timeout=5)
+            self._emit("RuntimeStopped", {})
+
+    async def _tick(self) -> None:
+        while True:
+            try:
+                await self._process_due()
+            except Exception as exc:  # the resident must survive any single tick
+                print(f"resident tick error: {exc}", file=sys.stderr, flush=True)
+            await asyncio.sleep(TICK_SECONDS)
+
+    async def _process_due(self) -> None:
+        with self._lock:
+            if self._paused:
+                return
+        if self.stop.is_stopped():
+            return
+        jobs = await asyncio.to_thread(self.scheduler.due, time.time(), 10)
+        for job in jobs:
+            task = asyncio.create_task(self._run_job(job))
+            self._job_tasks.add(task)
+            task.add_done_callback(self._job_tasks.discard)
+
+    async def _run_job(self, job: ScheduledJobRecord) -> None:
+        assert self._worker_sem is not None
+        with self._lock:
+            self._running_jobs += 1
+        try:
+            async with self._worker_sem:
+                if job.job_type == "run_capability":
+                    result = await asyncio.to_thread(self._execute_capability, job)
+                elif job.job_type == "noop":
+                    result = WorkerResult(success=True, parsed={"success": True})
+                else:
+                    result = WorkerResult(success=False, error=f"unknown job type {job.job_type!r}")
+            if result.success:
+                self.scheduler.complete(job.id, self._job_event(job, "JobSucceeded", result))
+            else:
+                self.scheduler.fail(
+                    job.id,
+                    result.crash or result.error or "worker failed",
+                    self._job_event(job, "JobFailed", result),
+                )
+        finally:
+            with self._lock:
+                self._running_jobs -= 1
+
+    def _execute_capability(self, job: ScheduledJobRecord) -> WorkerResult:
+        payload = job.payload
+        entrypoint = payload.get("entrypoint")
+        if not isinstance(entrypoint, str) or not entrypoint:
+            return WorkerResult(success=False, error="payload missing entrypoint")
+        limits = Limits(timeout_ms=int(payload.get("timeout_ms", Limits().timeout_ms)))
+        worker = ProcessWorker(limits, memory_limit_mb=self.config.resources.worker_memory_limit_mb)
+        with self._lock:
+            self._workers.add(worker)
+        try:
+            return worker.run(entrypoint, dict(payload.get("args", {})))
+        finally:
+            with self._lock:
+                self._workers.discard(worker)
+
+    def _job_event(
+        self, job: ScheduledJobRecord, event_type: str, result: WorkerResult
+    ) -> DomainEvent:
+        return DomainEvent(
+            aggregate_type="job",
+            aggregate_id=job.id,
+            event_type=event_type,
+            payload={
+                "job_id": job.id,
+                "job_type": job.job_type,
+                "success": result.success,
+                "crash": result.crash,
+                "error": result.error,
+                "duration_ms": result.duration_ms,
+                "output": _summarize_output(result.parsed),
+            },
+            source=SourceLabel.HOST,
+            created_at=_now_iso(),
+            user_visible=True,
+            notification_kind="done" if result.success else "stuck",
+        )
+
+    async def _drain_jobs(self) -> None:
+        with self._lock:
+            workers = list(self._workers)
+            tasks = list(self._job_tasks)
+        for worker in workers:
+            worker.cancel()
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    def _unblock_pipe(self) -> None:
+        """Connect-and-close so the pipe thread leaves accept() and sees shutdown."""
+        try:
+            with PipeClient(self.pipe_name).connect(1.0):
+                pass
+        except (OSError, PIPE_ERROR):
+            pass
+
+
+def _summarize_output(parsed: dict[str, Any] | None) -> dict[str, Any] | None:
+    if parsed is None:
+        return None
+    output = parsed.get("output")
+    if not isinstance(output, dict):
+        return None
+    rendered = json.dumps(output, separators=(",", ":"), sort_keys=True)
+    if len(rendered) <= MAX_EVENT_OUTPUT_CHARS:
+        return output
+    counts = output.get("counts")
+    return {
+        "truncated": True,
+        "output_chars": len(rendered),
+        "counts": counts if isinstance(counts, dict) else None,
+    }

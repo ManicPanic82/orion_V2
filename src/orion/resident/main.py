@@ -74,15 +74,11 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(report, indent=2))
             return 0
 
-        from orion.resident.service import ResidentService, default_status_provider
+        from orion.resident.runtime import ResidentRuntime
 
-        service = ResidentService(
-            default_status_provider(args.db, args.stop_state),
-            args.stop_state,
-            pipe_name=pipe_name,
-        )
+        runtime = ResidentRuntime(config, args.db, args.stop_state, pipe_name=pipe_name)
         print(json.dumps({**report, "serving": pipe_name}), flush=True)
-        service.serve_forever()
+        runtime.run()
         return 0
     finally:
         if guard is not None:

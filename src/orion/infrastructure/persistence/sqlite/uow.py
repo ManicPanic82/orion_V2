@@ -60,34 +60,7 @@ class UnitOfWork:
     def write_events(self, events: list[DomainEvent]) -> list[int]:
         """Insert events, return their seq numbers."""
         conn = self._require_conn()
-        seqs: list[int] = []
-        for ev in events:
-            cur = conn.execute(
-                """
-                INSERT INTO events
-                (aggregate_type, aggregate_id, event_type, payload, source,
-                 correlation_id, causation_id, level, user_visible,
-                 notification_kind, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    ev.aggregate_type,
-                    ev.aggregate_id,
-                    ev.event_type,
-                    _json(ev.payload),
-                    ev.source.value,
-                    ev.correlation_id,
-                    ev.causation_id,
-                    ev.level,
-                    int(ev.user_visible),
-                    ev.notification_kind,
-                    ev.created_at,
-                ),
-            )
-            if cur.lastrowid is None:  # pragma: no cover - sqlite always sets it
-                raise RuntimeError("INSERT INTO events returned no rowid")
-            seqs.append(int(cur.lastrowid))
-        return seqs
+        return [insert_event(conn, ev) for ev in events]
 
     def write_task(self, task: Task) -> None:
         conn = self._require_conn()
@@ -216,6 +189,39 @@ class UnitOfWork:
 
     def integrity_check(self) -> str:
         return integrity_check(self._require_conn())
+
+
+def insert_event(conn: sqlite3_mod.Connection, ev: DomainEvent) -> int:
+    """Insert one outbox event on an open connection; return its seq.
+
+    Shared by UnitOfWork and by stores that must commit a state change and
+    its event in the same transaction (e.g. the scheduler queue).
+    """
+    cur = conn.execute(
+        """
+        INSERT INTO events
+        (aggregate_type, aggregate_id, event_type, payload, source,
+         correlation_id, causation_id, level, user_visible,
+         notification_kind, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            ev.aggregate_type,
+            ev.aggregate_id,
+            ev.event_type,
+            _json(ev.payload),
+            ev.source.value,
+            ev.correlation_id,
+            ev.causation_id,
+            ev.level,
+            int(ev.user_visible),
+            ev.notification_kind,
+            ev.created_at,
+        ),
+    )
+    if cur.lastrowid is None:  # pragma: no cover - sqlite always sets it
+        raise RuntimeError("INSERT INTO events returned no rowid")
+    return int(cur.lastrowid)
 
 
 def _json(obj: object) -> str:

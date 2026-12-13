@@ -15,9 +15,17 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from orion.infrastructure.persistence.sqlite.connection import connect_wal
+from orion.domain.models import DomainEvent
+from orion.infrastructure.persistence.sqlite.connection import connect_wal, transaction
+from orion.infrastructure.persistence.sqlite.uow import insert_event
 
 DEFAULT_LIMIT = 500
+
+
+def append_event(db_path: Path, event: DomainEvent) -> int:
+    """Append one event outside a UnitOfWork (runtime-level events)."""
+    with connect_wal(db_path) as conn, transaction(conn):
+        return insert_event(conn, event)
 
 
 class EventJournal:

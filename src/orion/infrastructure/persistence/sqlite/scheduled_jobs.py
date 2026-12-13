@@ -17,7 +17,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from orion.domain.models import DomainEvent
 from orion.infrastructure.persistence.sqlite.connection import connect_wal, transaction
+from orion.infrastructure.persistence.sqlite.uow import insert_event
 from orion.shared.ids import new_task_id
 
 PENDING = "pending"
@@ -103,13 +105,16 @@ class SqliteScheduler:
                 )
         return [record for job_id in claimed if (record := self.get(job_id)) is not None]
 
-    def complete(self, job_id: str) -> None:
-        self._finish(job_id, DONE, error=None)
+    def complete(self, job_id: str, event: DomainEvent | None = None) -> int | None:
+        return self._finish(job_id, DONE, error=None, event=event)
 
-    def fail(self, job_id: str, error: str) -> None:
-        self._finish(job_id, FAILED, error=error)
+    def fail(self, job_id: str, error: str, event: DomainEvent | None = None) -> int | None:
+        return self._finish(job_id, FAILED, error=error, event=event)
 
-    def _finish(self, job_id: str, status: str, error: str | None) -> None:
+    def _finish(
+        self, job_id: str, status: str, error: str | None, event: DomainEvent | None
+    ) -> int | None:
+        """Finish a job; optionally append its event in the SAME transaction."""
         with connect_wal(self.db_path) as conn, transaction(conn):
             conn.execute(
                 """
@@ -119,6 +124,7 @@ class SqliteScheduler:
                 """,
                 (status, error, _now_iso(), job_id),
             )
+            return insert_event(conn, event) if event is not None else None
 
     def cancel(self, job_id: str) -> bool:
         with connect_wal(self.db_path) as conn, transaction(conn):
