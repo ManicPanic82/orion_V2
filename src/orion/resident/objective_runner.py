@@ -196,6 +196,7 @@ class ObjectiveRunner:
 
     def _persist_task(self, task: Task, event_type: str, payload: dict[str, Any]) -> None:
         task.updated_at = _now_iso()
+        payload = {**payload, "new_state": task.state.value}
         with UnitOfWork(self.db_path) as uow, uow.transaction():
             uow.write_task(task)
             uow.write_events([self._event(event_type, task.id, payload)])

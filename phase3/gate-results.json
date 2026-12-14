@@ -1,0 +1,64 @@
+{
+  "suite": "orion.phase3.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-14",
+  "overall": "IN_PROGRESS",
+  "note": "Phase 3 (Gateway + vertical slice). Everything is implemented and tested except the 50-case real-model eval, which is blocked on GPU availability: the user's HereticUI runner (Qwen3.5-2B) and LlamaApp hold the GTX 1660 at 100% utilisation / ~5.8 GB, and Ollama requests stall for minutes and return 500. The full eval (50 cases x 5 repeats) would take hours under that contention and would compete with the user's own inference, so it was stopped, not faked. The partial run before stopping is recorded but NOT counted. Re-run when the GPU is free.",
+  "criteria": [
+    {
+      "id": "gateway_enforced_by_architecture_test",
+      "requirement": "Gateway enforced by architecture test",
+      "status": "PASSED",
+      "evidence": "tests/architecture/test_import_boundaries.py: capability namespaces are only spawned in infrastructure/workers or the gateway (AST-based spawn check), no approval/permission symbols, no V1 layout, UI/supervisor layer allowlists, Windows API only in infrastructure, Qt only in UI. Capability jobs dispatch through ActionGateway in resident/runtime.py (_execute_capability)."
+    },
+    {
+      "id": "no_permission_gate",
+      "requirement": "No permission gate",
+      "status": "PASSED",
+      "evidence": "test_no_approval_permission_symbols (banned request_permission/ask_permission/approve_action/...); ActionGateway has no approval path - it records, dispatches and reconciles only."
+    },
+    {
+      "id": "pipe_dacl_denies_non_user_remote",
+      "requirement": "Pipe DACL denies non-user/remote",
+      "status": "PASSED",
+      "evidence": "tests/security/test_pipe_dacl.py: DACL read-back is exactly SYSTEM + Administrators + user; restricted-token client denied; SMB clients (\\\\localhost\\IPC$, \\\\127.0.0.1\\IPC$) denied ERROR_ACCESS_DENIED; normal client connects."
+    },
+    {
+      "id": "stop_frozen_ui_hung_resident_under_2s_persists",
+      "requirement": "Stop passes UI frozen and resident hung within 2 s and persists",
+      "status": "PASSED",
+      "evidence": "tests/integration/test_supervisor_stop.py: a hung resident (never answers the pipe) with a grandchild is stopped in <2 s - Stop state persisted first, 1 s bounded ack attempt, then Job-Object termination (measured elapsed <2 s, process tree gone). tests/integration/test_hotkey_listener.py: the global Ctrl+Shift+Alt+S message loop delivers WM_HOTKEY to the callback. Cooperative path: test_supervisor_stop_acks_cooperatively (resident acks, nothing terminated). The UI is never involved in the stop path."
+    },
+    {
+      "id": "file_restored_from_snapshot",
+      "requirement": "File restored from snapshot",
+      "status": "PASSED",
+      "evidence": "tests/integration/test_snapshots.py: pre-image captured, file corrupted, restored to the original content; alternate-target restore; survives restart; oversize rejected; a tampered snapshot is refused rather than written. Gateway calls snapshot_before before dispatch for SNAPSHOT undo policy (tests/unit/test_action_gateway.py order assertion)."
+    },
+    {
+      "id": "objective_with_deterministic_verifier",
+      "requirement": "One objective with deterministic verifier",
+      "status": "PASSED",
+      "evidence": "resident/objective_runner.py + tests/integration/test_resident_runtime.py::test_objective_vertical_slice: intent -> Objective/Plan/Task/JobBrief persisted -> gateway dispatch of workspace.inspect with action records intended/dispatched/succeeded -> file_list_counts host verifier recomputes the workspace and rejects a lying report -> task completed, verification_results row written. The verifier itself is tested against over/under-reporting (tests/unit/test_verifiers.py)."
+    },
+    {
+      "id": "demo_steps_1_to_4",
+      "requirement": "Demo steps 1-4 host-checked",
+      "status": "PASSED",
+      "evidence": "phase3/results/demo-steps-1-4.json (scripts/phase3_demo.py): 1) launch/connect with mutual HMAC handshake and SQLite version in status; 2) user intent; 3) ObjectiveCreated + PlanCreated + JobBriefPosted; 4) ActionRecorded statuses intended -> dispatched -> succeeded in Activity, TaskStateChanged ready -> running -> verifying -> completed, VerificationReported. Host checks all true, passed."
+    },
+    {
+      "id": "elevated_startup",
+      "requirement": "Elevated startup",
+      "status": "DEFERRED_INSTALLER",
+      "evidence": "Autostart infrastructure exists (`orion-resident --autostart install` -> schtasks ONLOGON with /rl HIGHEST, unit-tested with a mocked subprocess). The one-folder dev build is asInvoker so CI can run it; UAC elevation is an installer/logon-task concern for the Phase 11 hardening. No elevation is claimed or tested here."
+    },
+    {
+      "id": "eval_50_cases",
+      "requirement": "50 cases run",
+      "status": "BLOCKED_GPU_CONTENDED",
+      "evidence": "eval_cases/phase3_50_cases.json (50 unique cases, guarded by tests/unit/test_eval_cases.py). Partial run before stopping (NOT counted): ws-01..ws-07 5/5 correct+valid, ws-08 2/5. Blocked because the GTX 1660 is held at 100% by the user's HereticUI runner (Qwen3.5-2B) and LlamaApp; Ollama /api/chat requests stalled 5 minutes and returned 500. Re-run: python scripts/phase0_spike_b.py --base-url http://127.0.0.1:11435 --models orion-heretic-q4km:latest --cases eval_cases/phase3_50_cases.json --repeats 5 --output phase3/results/capability-eval-50.json"
+    }
+  ],
+  "blocked_on": "Free GPU capacity on the GTX 1660 (close HereticUI / LlamaApp or other GPU-heavy apps) to run the 50-case eval; then update eval_50_cases with the result."
+}

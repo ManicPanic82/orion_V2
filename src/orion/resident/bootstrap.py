@@ -14,6 +14,8 @@ from typing import Any
 
 from orion.infrastructure.persistence.sqlite.connection import require_sqlite_version
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version, migrate
+from orion.shared.phase_features import set_current_phase
+from orion.shared.version import CURRENT_PHASE
 
 
 def check_sqlite_version() -> str:
@@ -40,6 +42,7 @@ def write_stop_state(path: Path, state: dict[str, Any]) -> None:
 
 def bootstrap(db_path: Path, stop_state_path: Path) -> dict[str, Any]:
     """Verify versions, migrate, report stop state. Returns startup report."""
+    set_current_phase(CURRENT_PHASE)  # RULE-A/B gates follow the build phase
     version = check_sqlite_version()
     stop = read_stop_state(stop_state_path)
     migrated_to = migrate(db_path)
