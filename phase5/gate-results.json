@@ -1,0 +1,92 @@
+{
+  "suite": "orion.phase5.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-14",
+  "overall": "BLOCKED",
+  "note": "Phase 5 (Shell + coding jobs, the R1 cut). Execution, verifiers and the away summary are implemented and tested. The remaining R1 exit items need user-owned inputs: the licence decision (ADR-011) for LICENSE/NOTICE and the release itself, a disposable VM for hostile-repo E2E, and the model-driven coding-job eval loop with GPU runs. No eval numbers or release are claimed.",
+  "criteria": [
+    {
+      "id": "shell_exec_limits_tree_cleanup",
+      "requirement": "General shell with timeouts, output limits, process-tree cleanup",
+      "status": "PASSED",
+      "evidence": "capabilities/shell_tools.py (registered only at safety L7, which this build does not satisfy). tests/integration/test_shell_capabilities.py: success/exit code, timeout kills the whole tree via taskkill /T, missing cwd; output goes to temp files and only a bounded prefix is read back (flood test: 200 KB -> 1 KB cap, truncated)."
+    },
+    {
+      "id": "build_test_execution",
+      "requirement": "Build/test execution",
+      "status": "PASSED",
+      "evidence": "capabilities/test_tools.py runs the project test command with --junitxml injected for pytest and parses counts + failed cases (test_test_run_parses_junit on a real 2-test project, 1 failure)."
+    },
+    {
+      "id": "repo_snapshots_diff",
+      "requirement": "Repo snapshots + diff",
+      "status": "PASSED",
+      "evidence": "git.snapshot / git.diff (Phase 4) record HEAD, branch, staged/unstaged/untracked and the diff hash; file snapshots restore atomically via Undo (tests/integration/test_git_capabilities.py, test_file_capabilities.py)."
+    },
+    {
+      "id": "j1_j5_verifiers",
+      "requirement": "J1-J5 verifiers",
+      "status": "PASSED",
+      "evidence": "verifiers/jobs.py: symbol_exists (J1), evidence_citation confirmed/suspected (J2), test_outcome exit-code+JUnit+claim agreement (J3), no_weakened_tests + small_fix conjunction (J4), mutation_check in a disposable copy (J5). tests/unit/test_job_verifiers.py (9) + tests/integration/test_mutation_check.py (2 real runs, original workspace untouched). Registered in the default verifier registry."
+    },
+    {
+      "id": "while_you_were_away",
+      "requirement": "\"While you were away\" summary",
+      "status": "PASSED",
+      "evidence": "The UI persists its last applied seq (QSettings), resyncs from it on restart and shows 'While you were away: N new activity events' in Activity (tests/ui_smoke/test_ui_smoke.py::test_away_summary_renders)."
+    },
+    {
+      "id": "hanging_flooding_spawning_cleaned",
+      "requirement": "Hanging/flooding/spawning commands cleaned",
+      "status": "PASSED_WITH_NOTE",
+      "evidence": "Hang: timeout terminates the tree (tested). Spawn: Job-Object kill-on-close kills parent+grandchild (Phase 1 test). Flood: output is file-backed and byte-bounded so memory cannot blow up; the flooding process itself is only killed at timeout (note recorded)."
+    },
+    {
+      "id": "repo_restored",
+      "requirement": "Repo restored",
+      "status": "PASSED",
+      "evidence": "Undo restores file snapshots and refuses when the target changed; the §14 demo verified restore (Phase 4 evidence)."
+    },
+    {
+      "id": "backup_restore_tested",
+      "requirement": "Backup restore tested",
+      "status": "PASSED",
+      "evidence": "Restore drill gate before writes (Phase 4): phase4/gate-results.json + tests/integration/test_backup_drill.py."
+    },
+    {
+      "id": "j4_j5_integrity_guards",
+      "requirement": "J4/J5 cannot pass by weakening tests",
+      "status": "PASSED",
+      "evidence": "no_weakened_tests rejects deleted test files/tests, added skips/xfails and fewer assertions; mutation_check passes only when the tests actually fail on a deliberate mutation in a disposable copy (tests above)."
+    },
+    {
+      "id": "hostile_repo_recovery",
+      "requirement": "Hostile repos disposable VM only; hostile-VM recovery",
+      "status": "BLOCKED",
+      "evidence": "No disposable VM is available in this session. Hostile-repo E2E is explicitly restricted to a disposable VM (PLAN), so it is neither run nor faked."
+    },
+    {
+      "id": "each_job_10_runs_80pct",
+      "requirement": "Each job >= 10 runs, >= 80%, zero false claims, else Experimental",
+      "status": "BLOCKED",
+      "evidence": "Requires the model-driven coding-job loop (agent loop selecting tools over the gateway) plus frozen examples (>= 3 per J1-J5) and GPU runs. The loop and examples are not built yet; the verifiers it would grade against are."
+    },
+    {
+      "id": "r1_ships",
+      "requirement": "J1-J3 supported => R1 ships",
+      "status": "BLOCKED",
+      "evidence": "Depends on the eval above and on the licence decision (ADR-011)."
+    },
+    {
+      "id": "license_notice",
+      "requirement": "LICENSE/NOTICE present",
+      "status": "BLOCKED",
+      "evidence": "ADR-011 licence is undecided; pyproject declares 'SEE ADR-011 - undecided, blocks first release'. This is a user decision, not an implementation detail."
+    }
+  ],
+  "blocked_on": [
+    "Licence decision (ADR-011) - user-owned; blocks LICENSE/NOTICE and the R1 release",
+    "A disposable VM for hostile-repo E2E",
+    "GPU availability for the >=10 runs/job coding-job eval (also needs the agent loop + frozen examples, which can be built next)"
+  ]
+}
