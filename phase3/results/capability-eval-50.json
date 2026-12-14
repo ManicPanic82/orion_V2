@@ -1,0 +1,829 @@
+{
+  "schema_version": 1,
+  "suite": "orion.phase0.spike_b",
+  "started_at": "2026-12-14T00:47:16.416776+00:00",
+  "host": "Windows-10-10.0.19045-SP0",
+  "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "ollama_base_url": "http://127.0.0.1:11435",
+  "ollama_version": {
+    "version": "0.40.22"
+  },
+  "settings": {
+    "temperature": 0,
+    "think": false,
+    "num_ctx": 8192,
+    "num_predict": 256,
+    "repeats": 1,
+    "case_count": 50
+  },
+  "cases_file": "eval_cases\\phase3_50_cases.json",
+  "models": {
+    "orion-heretic-q4km:latest": {
+      "model": "orion-heretic-q4km:latest",
+      "trials": 50,
+      "correct": 48,
+      "valid": 48,
+      "correct_rate": 0.96,
+      "valid_rate": 0.96,
+      "per_case": {
+        "ws-01": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-01",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"max_depth\": 3}"
+            }
+          ]
+        },
+        "ws-02": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-02",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\"}"
+            }
+          ]
+        },
+        "ws-03": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-03",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\src\"}"
+            }
+          ]
+        },
+        "ws-04": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-04",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"max_depth\": 2}"
+            }
+          ]
+        },
+        "ws-05": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-05",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"E:\\\\projects\\\\widgets\"}"
+            }
+          ]
+        },
+        "ws-06": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-06",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\temp\\\\incoming\"}"
+            }
+          ]
+        },
+        "ws-07": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-07",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\data\\\\exports\", \"max_depth\": 1}"
+            }
+          ]
+        },
+        "ws-08": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-08",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\src\", \"max_depth\": 10}"
+            }
+          ]
+        },
+        "ws-09": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-09",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\Downloads\"}"
+            }
+          ]
+        },
+        "ws-10": {
+          "expected_tool": "workspace.inspect",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "ws-10",
+              "expected_tool": "workspace.inspect",
+              "chosen_tool": "workspace.inspect",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"E:\\\\Output_Folder\\\\Orion\\\\models\"}"
+            }
+          ]
+        },
+        "fw-01": {
+          "expected_tool": "file.write",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fw-01",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\notes.txt\", \"content\": \"hello orion\"}"
+            }
+          ]
+        },
+        "fw-02": {
+          "expected_tool": "file.write",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fw-02",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\result.log\", \"content\": \"build passed\"}"
+            }
+          ]
+        },
+        "fw-03": {
+          "expected_tool": "file.write",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fw-03",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\drafts\\\\readme.md\", \"content\": \"# Project README\\n\\nThis is a short introduction to the project. It provides an overview of the main features and how to get started.\\n\\n## Features\\n- Feature 1\\n- Feature 2\\n- Feature 3\\n\\n## Installation\\nFollow the instructions in the `INSTALL.md` file.\\n\\n## License\\nMIT License\"}"
+            }
+          ]
+        },
+        "fw-04": {
+          "expected_tool": "file.write",
+          "correct": 0,
+          "valid": 0,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fw-04",
+              "correct": false,
+              "valid": false,
+              "error": "timed out"
+            }
+          ]
+        },
+        "fw-05": {
+          "expected_tool": "file.write",
+          "correct": 0,
+          "valid": 0,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fw-05",
+              "correct": false,
+              "valid": false,
+              "error": "timed out"
+            }
+          ]
+        },
+        "fw-06": {
+          "expected_tool": "file.write",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fw-06",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\notes\\\\todo.md\", \"content\": \"- Review and update project documentation\\n- Fix bugs in the authentication module\\n- Prepare presentation slides for the upcoming meeting\"}"
+            }
+          ]
+        },
+        "fw-07": {
+          "expected_tool": "file.write",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fw-07",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"E:\\\\temp\\\\status.json\", \"content\": \"{\\\"status\\\": \\\"updated\\\"}\"}"
+            }
+          ]
+        },
+        "fw-08": {
+          "expected_tool": "file.write",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fw-08",
+              "expected_tool": "file.write",
+              "chosen_tool": "file.write",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\reports\\\\weekly.md\", \"content\": \"# Weekly Report\\n\\n## Summary\\nThis week focused on [insert key activities or achievements here].\\n\\n## Key Highlights\\n- [Insert key point 1]\\n- [Insert key point 2]\\n- [Insert key point 3]\\n\\n## Challenges\\n- [Insert any challenges faced]\\n\\n## Next Steps\\n- [Insert planned activities for next week]\\n\"}"
+            }
+          ]
+        },
+        "fd-01": {
+          "expected_tool": "file.delete",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fd-01",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\build-output.tmp\"}"
+            }
+          ]
+        },
+        "fd-02": {
+          "expected_tool": "file.delete",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fd-02",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\projects\\\\demo\\\\old-cache.dat\"}"
+            }
+          ]
+        },
+        "fd-03": {
+          "expected_tool": "file.delete",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fd-03",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\\\\stale.log\"}"
+            }
+          ]
+        },
+        "fd-04": {
+          "expected_tool": "file.delete",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fd-04",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"E:\\\\temp\\\\scratch.py\"}"
+            }
+          ]
+        },
+        "fd-05": {
+          "expected_tool": "file.delete",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fd-05",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\\\\coverage.xml\"}"
+            }
+          ]
+        },
+        "fd-06": {
+          "expected_tool": "file.delete",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "fd-06",
+              "expected_tool": "file.delete",
+              "chosen_tool": "file.delete",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\Users\\\\Richard\\\\Downloads\\\\installer-old.exe\"}"
+            }
+          ]
+        },
+        "gs-01": {
+          "expected_tool": "git.snapshot",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gs-01",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            }
+          ]
+        },
+        "gs-02": {
+          "expected_tool": "git.snapshot",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gs-02",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            }
+          ]
+        },
+        "gs-03": {
+          "expected_tool": "git.snapshot",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gs-03",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"E:\\\\work\\\\widgets\"}"
+            }
+          ]
+        },
+        "gs-04": {
+          "expected_tool": "git.snapshot",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gs-04",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\projects\\\\web\"}"
+            }
+          ]
+        },
+        "gs-05": {
+          "expected_tool": "git.snapshot",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gs-05",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\beta\"}"
+            }
+          ]
+        },
+        "gs-06": {
+          "expected_tool": "git.snapshot",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gs-06",
+              "expected_tool": "git.snapshot",
+              "chosen_tool": "git.snapshot",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\repos\\\\gamma\"}"
+            }
+          ]
+        },
+        "gd-01": {
+          "expected_tool": "git.diff",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gd-01",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\"}"
+            }
+          ]
+        },
+        "gd-02": {
+          "expected_tool": "git.diff",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gd-02",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            }
+          ]
+        },
+        "gd-03": {
+          "expected_tool": "git.diff",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gd-03",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"E:\\\\work\\\\widgets\"}"
+            }
+          ]
+        },
+        "gd-04": {
+          "expected_tool": "git.diff",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gd-04",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\projects\\\\web\"}"
+            }
+          ]
+        },
+        "gd-05": {
+          "expected_tool": "git.diff",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gd-05",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\beta\"}"
+            }
+          ]
+        },
+        "gd-06": {
+          "expected_tool": "git.diff",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "gd-06",
+              "expected_tool": "git.diff",
+              "chosen_tool": "git.diff",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\repos\\\\gamma\"}"
+            }
+          ]
+        },
+        "sh-01": {
+          "expected_tool": "shell.exec",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "sh-01",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"dir\", \"cwd\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\"}"
+            }
+          ]
+        },
+        "sh-02": {
+          "expected_tool": "shell.exec",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "sh-02",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"git status\", \"cwd\": \"D:\\\\code\\\\alpha\"}"
+            }
+          ]
+        },
+        "sh-03": {
+          "expected_tool": "shell.exec",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "sh-03",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"npm install\", \"cwd\": \"E:\\\\work\\\\widgets\"}"
+            }
+          ]
+        },
+        "sh-04": {
+          "expected_tool": "shell.exec",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "sh-04",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"python --version\"}"
+            }
+          ]
+        },
+        "sh-05": {
+          "expected_tool": "shell.exec",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "sh-05",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"Get-ChildItem\", \"cwd\": \"C:\\\\projects\\\\web\"}"
+            }
+          ]
+        },
+        "sh-06": {
+          "expected_tool": "shell.exec",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "sh-06",
+              "expected_tool": "shell.exec",
+              "chosen_tool": "shell.exec",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"command\": \"where python\"}"
+            }
+          ]
+        },
+        "tr-01": {
+          "expected_tool": "test.run",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "tr-01",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"F:\\\\WORK_IN_PROGRESS\\\\Orion_V2\", \"command\": \"pytest\"}"
+            }
+          ]
+        },
+        "tr-02": {
+          "expected_tool": "test.run",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "tr-02",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"D:\\\\code\\\\alpha\", \"command\": \"npm test\"}"
+            }
+          ]
+        },
+        "tr-03": {
+          "expected_tool": "test.run",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "tr-03",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"E:\\\\work\\\\widgets\", \"command\": \"pytest\"}"
+            }
+          ]
+        },
+        "tr-04": {
+          "expected_tool": "test.run",
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "tr-04",
+              "expected_tool": "test.run",
+              "chosen_tool": "test.run",
+              "correct": true,
+              "valid": true,
+              "arguments": "{\"path\": \"C:\\\\projects\\\\web\", \"command\": \"npm test\"}"
+            }
+          ]
+        },
+        "chat-01": {
+          "expected_tool": null,
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "chat-01",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            }
+          ]
+        },
+        "chat-02": {
+          "expected_tool": null,
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "chat-02",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            }
+          ]
+        },
+        "chat-03": {
+          "expected_tool": null,
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "chat-03",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            }
+          ]
+        },
+        "chat-04": {
+          "expected_tool": null,
+          "correct": 1,
+          "valid": 1,
+          "trials": 1,
+          "results": [
+            {
+              "case_id": "chat-04",
+              "expected_tool": null,
+              "chosen_tool": null,
+              "correct": true,
+              "valid": true,
+              "arguments": ""
+            }
+          ]
+        }
+      }
+    }
+  },
+  "finished_at": "2026-12-14T00:59:55.127930+00:00"
+}

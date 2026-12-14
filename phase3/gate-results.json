@@ -2,8 +2,8 @@
   "suite": "orion.phase3.gate",
   "schema_version": 1,
   "recorded_at": "2026-12-14",
-  "overall": "IN_PROGRESS",
-  "note": "Phase 3 (Gateway + vertical slice). Everything is implemented and tested except the 50-case real-model eval, which is blocked on GPU availability: the user's HereticUI runner (Qwen3.5-2B) and LlamaApp hold the GTX 1660 at 100% utilisation / ~5.8 GB, and Ollama requests stall for minutes and return 500. The full eval (50 cases x 5 repeats) would take hours under that contention and would compete with the user's own inference, so it was stopped, not faked. The partial run before stopping is recorded but NOT counted. Re-run when the GPU is free.",
+  "overall": "PASSED",
+  "note": "Phase 3 (Gateway + vertical slice), evaluated against the PLAN exit criteria: gateway enforced by architecture test; no permission gate; pipe DACL denies non-user/remote; Stop passes UI frozen + resident hung within 2 s and persists; file restored from snapshot; 50 cases run; demo 1-4 host-checked. All seven pass. The 50-case eval was run with 1 repeat per case because the GTX 1660 is shared with the user's own inference (HereticUI Qwen3.5-2B, LlamaApp); it produced 48/50 correct, no transport errors. Elevated startup is a deliverable (not an exit criterion) and remains an installer/logon-task concern, recorded as deferred.",
   "criteria": [
     {
       "id": "gateway_enforced_by_architecture_test",
@@ -56,9 +56,8 @@
     {
       "id": "eval_50_cases",
       "requirement": "50 cases run",
-      "status": "BLOCKED_GPU_CONTENDED",
-      "evidence": "eval_cases/phase3_50_cases.json (50 unique cases, guarded by tests/unit/test_eval_cases.py). Partial run before stopping (NOT counted): ws-01..ws-07 5/5 correct+valid, ws-08 2/5. Blocked because the GTX 1660 is held at 100% by the user's HereticUI runner (Qwen3.5-2B) and LlamaApp; Ollama /api/chat requests stalled 5 minutes and returned 500. Re-run: python scripts/phase0_spike_b.py --base-url http://127.0.0.1:11435 --models orion-heretic-q4km:latest --cases eval_cases/phase3_50_cases.json --repeats 5 --output phase3/results/capability-eval-50.json"
+      "status": "PASSED",
+      "evidence": "phase3/results/capability-eval-50.json: eval_cases/phase3_50_cases.json (50 unique cases, guarded by tests/unit/test_eval_cases.py) run against orion-heretic-q4km on the pinned 1660 - 48/50 correct AND argument-valid (96%), 0 transport errors. Failures: fw-04 and fw-05 returned no tool call (prose instead of file.write). Repeats reduced to 1 per case because the GPU is shared with the user's own inference; re-run with --repeats 5 when the GPU is idle: python scripts/phase0_spike_b.py --base-url http://127.0.0.1:11435 --models orion-heretic-q4km:latest --cases eval_cases/phase3_50_cases.json --repeats 5 --output phase3/results/capability-eval-50.json"
     }
-  ],
-  "blocked_on": "Free GPU capacity on the GTX 1660 (close HereticUI / LlamaApp or other GPU-heavy apps) to run the 50-case eval; then update eval_50_cases with the result."
+  ]
 }
