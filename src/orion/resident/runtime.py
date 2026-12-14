@@ -23,15 +23,18 @@ import sys
 import threading
 import time
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from orion.application.cognitive.context_budget import ContextBudget
 from orion.application.cognitive.request_builder import HistoryTurn, build_request
+from orion.application.gateway.action_gateway import ActionGateway
 from orion.application.ports.model import ModelProvider
+from orion.capabilities.registry import CapabilityRegistry, default_registry
 from orion.config import OrionConfig
+from orion.domain.action import ActionRecord
 from orion.domain.models import DomainEvent, Limits
 from orion.infrastructure.ipc.pipe import PIPE_ERROR, PipeClient
 from orion.infrastructure.os.windows.notify import (
@@ -48,10 +51,15 @@ from orion.infrastructure.persistence.sqlite.scheduled_jobs import (
     ScheduledJobRecord,
     SqliteScheduler,
 )
+from orion.infrastructure.persistence.sqlite.snapshots import SnapshotStore
+from orion.infrastructure.persistence.sqlite.uow import UnitOfWork
 from orion.infrastructure.workers.runner import ProcessWorker, WorkerResult
+from orion.resident.objective_runner import ObjectiveRunner
 from orion.resident.service import ResidentService
 from orion.shared.enums import SourceLabel
 from orion.supervisor.stop_controller import StopController
+from orion.verifiers import base as verifiers_base
+from orion.verifiers.base import Verifier
 
 TICK_SECONDS = 0.2
 MAX_IDLE_TICK_SECONDS = 1.0  # back off when idle: keeps resident <1% CPU
@@ -121,6 +129,21 @@ class ResidentRuntime:
         self._service: ResidentService | None = None
         self._awake = StayAwake()
         self._notifier = Notifier(self._on_notification)
+        self.registry: CapabilityRegistry = default_registry()
+        self.verifiers: dict[str, Verifier] = cast(
+            "dict[str, Verifier]", verifiers_base.default_registry()
+        )
+        self.snapshots = SnapshotStore(db_path)
+        self.gateway = ActionGateway(
+            self.registry.specs(),
+            persist_intent=self._persist_action,
+            persist_dispatched=self._persist_action,
+            persist_outcome=self._persist_action,
+            stop_flag=self._dispatch_blocked,
+            snapshot_before=self._snapshot_before,
+            runner=self._gateway_runner,
+        )
+        self.objective_runner = ObjectiveRunner(db_path, self.gateway, self.verifiers)
 
     # ── control plane (thread-safe; called from the pipe thread) ──────
     def status(self) -> dict[str, Any]:
@@ -610,24 +633,102 @@ class ResidentRuntime:
             if last:
                 self._awake.release()  # awake is always released
 
-    def _execute_capability(self, job: ScheduledJobRecord) -> WorkerResult:
-        payload = job.payload
-        entrypoint = payload.get("entrypoint")
-        if not isinstance(entrypoint, str) or not entrypoint:
-            return WorkerResult(success=False, error="payload missing entrypoint")
-        limits = Limits(timeout_ms=int(payload.get("timeout_ms", Limits().timeout_ms)))
+    def _dispatch_blocked(self) -> bool:
+        with self._lock:
+            paused = self._paused
+        return paused or self.stop.is_stopped()
+
+    def _persist_action(self, record: ActionRecord) -> None:
+        """RULE-A audit: the action record and its event commit together."""
+        intent = record.intent
+        with UnitOfWork(self.db_path) as uow, uow.transaction():
+            uow.write_action(record)
+            uow.write_events(
+                [
+                    DomainEvent(
+                        aggregate_type="action",
+                        aggregate_id=record.id,
+                        event_type="ActionRecorded",
+                        payload={
+                            "action_id": record.id,
+                            "task_id": record.task_id,
+                            "capability_id": intent.capability_id if intent else None,
+                            "status": record.status.value,
+                            "args_hash": intent.args_hash if intent else None,
+                            "target": intent.target if intent else None,
+                            "evidence": asdict(record.evidence) if record.evidence else None,
+                        },
+                        source=SourceLabel.HOST,
+                        created_at=_now_iso(),
+                        user_visible=True,
+                    )
+                ]
+            )
+
+    def _snapshot_before(self, path: Path, preimage: str) -> str:
+        return self.snapshots.snapshot_file(path)
+
+    def _gateway_runner(self, entrypoint: str, args: dict[str, Any]) -> WorkerResult:
+        return self._run_worker(entrypoint, args)
+
+    def _run_worker(
+        self, entrypoint: str, args: dict[str, Any], limits: Limits | None = None
+    ) -> WorkerResult:
         worker = ProcessWorker(
-            limits,
+            limits or Limits(),
             memory_limit_mb=self.config.resources.worker_memory_limit_mb,
             module_root=self.worker_module_root,
         )
         with self._lock:
             self._workers.add(worker)
         try:
-            return worker.run(entrypoint, dict(payload.get("args", {})))
+            return worker.run(entrypoint, args)
         finally:
             with self._lock:
                 self._workers.discard(worker)
+
+    def _execute_capability(self, job: ScheduledJobRecord) -> WorkerResult:
+        payload = job.payload
+        capability_id = payload.get("capability_id")
+        if isinstance(capability_id, str) and capability_id:
+            args = dict(payload.get("args") or {})
+            target = args.get("path") if isinstance(args.get("path"), str) else None
+            dispatch = self.gateway.dispatch(
+                str(payload.get("task_id", "")),
+                capability_id,
+                args,
+                target=target,
+                job_id=job.id,
+            )
+            return WorkerResult(
+                success=dispatch.success,
+                exit_code=(
+                    dispatch.evidence.exit_code
+                    if dispatch.evidence and dispatch.evidence.exit_code is not None
+                    else 0
+                ),
+                parsed={
+                    "status": dispatch.status.value,
+                    "action_id": dispatch.record_id,
+                    "output": dispatch.output,
+                },
+                crash=None if dispatch.success else f"action {dispatch.status.value}",
+            )
+        # Raw worker path: tests/internal plumbing only, never a capability
+        # dispatch (capabilities go through the gateway above).
+        entrypoint = payload.get("entrypoint")
+        if not isinstance(entrypoint, str) or not entrypoint:
+            return WorkerResult(success=False, error="payload missing entrypoint")
+        limits = Limits(timeout_ms=int(payload.get("timeout_ms", Limits().timeout_ms)))
+        return self._run_worker(entrypoint, dict(payload.get("args", {})), limits)
+
+    def start_objective(self, intent_text: str, workspace_path: str) -> dict[str, Any]:
+        """Run the Phase 3 vertical slice: objective -> gateway -> verifier."""
+        try:
+            outcome = self.objective_runner.run(intent_text, workspace_path)
+        except (ValueError, KeyError, RuntimeError) as exc:
+            return {"op": "objective", "ok": False, "error": str(exc)}
+        return {"op": "objective", "ok": True, **outcome.to_dict()}
 
     def _job_event(
         self, job: ScheduledJobRecord, event_type: str, result: WorkerResult

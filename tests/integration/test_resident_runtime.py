@@ -401,3 +401,77 @@ def test_conversation_list_and_messages_ops(
     history = _request(pipe_name, {"op": "conversation", "id": done["conversation_id"]})
     assert [m["role"] for m in history["messages"]] == ["user", "assistant"]
     assert _request(pipe_name, {"op": "conversation", "id": "cnv_missing"})["ok"] is False
+
+
+# ── objective vertical slice (Phase 3) ──────────────────────────────
+
+
+def test_objective_vertical_slice(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    from orion.infrastructure.persistence.sqlite.uow import UnitOfWork
+
+    _runtime, pipe_name, db = runtime_env
+    workspace = Path(__file__).resolve().parents[2] / "src" / "orion"
+    response = _request(
+        pipe_name,
+        {
+            "op": "objective_start",
+            "intent": "Inspect the orion package",
+            "workspace": str(workspace),
+        },
+    )
+    assert response["ok"] is True, response
+    assert response["passed"] is True
+    assert response["final_state"] == "completed"
+    with UnitOfWork(db) as uow:
+        record = uow.read_action(response["action_id"])
+    assert record is not None
+    assert record.status.value == "succeeded"
+    types = [e["event_type"] for e in _events_since(pipe_name, 0)]
+    for expected in (
+        "ObjectiveCreated",
+        "PlanCreated",
+        "JobBriefPosted",
+        "ActionRecorded",
+        "VerificationReported",
+    ):
+        assert expected in types
+
+
+def test_objective_missing_workspace_reports_error(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    response = _request(
+        pipe_name,
+        {"op": "objective_start", "intent": "Inspect", "workspace": "Z:\\does\\not\\exist"},
+    )
+    assert response["ok"] is False
+    assert "Workspace not found" in response["error"]
+
+
+def test_objective_refused_after_stop(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    _request(pipe_name, {"op": "stop"})
+    workspace = Path(__file__).resolve().parents[2] / "src" / "orion"
+    response = _request(
+        pipe_name,
+        {"op": "objective_start", "intent": "Inspect", "workspace": str(workspace)},
+    )
+    assert response["ok"] is True
+    assert response["passed"] is False
+    assert response["final_state"] == "failed"
+
+
+def test_supervisor_stop_acks_cooperatively(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    from orion.supervisor.stop import stop_resident
+
+    runtime, pipe_name, _db = runtime_env
+    outcome = stop_resident(
+        stop_controller=runtime.stop, resident=None, pipe_name=pipe_name, ack_timeout_s=1.0
+    )
+    assert outcome["acked"] is True
+    assert outcome["terminated"] is False
+    assert outcome["within_2s"] is True
+    assert runtime.stop.is_stopped()

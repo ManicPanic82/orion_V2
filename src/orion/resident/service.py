@@ -66,6 +66,8 @@ class ResidentControl(Protocol):
 
     def cancel_chat(self, request_id: str) -> dict[str, Any]: ...
 
+    def start_objective(self, intent_text: str, workspace_path: str) -> dict[str, Any]: ...
+
 
 class ResidentService:
     """Serves one client at a time over the resident pipe."""
@@ -167,6 +169,10 @@ class ResidentService:
             )
         if op == "cancel":
             return self.control.cancel_chat(str(message.get("request_id", "")))
+        if op == "objective_start":
+            return self.control.start_objective(
+                str(message.get("intent", "")), str(message.get("workspace", ""))
+            )
         return {"op": "error", "code": "unknown_op", "detail": str(op)}
 
     # -- loop ------------------------------------------------------------

@@ -28,7 +28,16 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="print persisted stop state")
     sub.add_parser("stop", help="stop all work and persist the stopped state")
     sub.add_parser("resume", help="explicitly clear the stopped state")
+    run = sub.add_parser(
+        "run", help="launch the resident in a Job Object and listen for the global Stop hotkey"
+    )
+    run.add_argument("--resident-exe", type=Path, default=None)
+    run.add_argument("--pipe-name", default="orion-resident")
+    run.add_argument("--no-hotkey", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.command == "run":
+        return _run_supervised(args)
 
     controller = StopController(args.stop_state)
     if args.command == "status":
@@ -40,6 +49,54 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     controller.clear()
     print(json.dumps({"stopped": False}))
+    return 0
+
+
+def _run_supervised(args: argparse.Namespace) -> int:
+    import sys
+
+    from orion.infrastructure.os.windows.hotkey import HotkeyListener
+    from orion.supervisor.resident_process import ResidentProcess
+    from orion.supervisor.stop import stop_resident
+
+    exe = args.resident_exe
+    if exe is None:
+        candidate = Path(sys.executable).with_name("OrionResident.exe")
+        exe = candidate if candidate.exists() else None
+    if exe is None or not Path(exe).exists():
+        print(
+            json.dumps({"error": "OrionResident.exe not found; pass --resident-exe"}),
+            file=sys.stderr,
+        )
+        return 2
+
+    controller = StopController(args.stop_state)
+    resident = ResidentProcess([str(exe), "--serve", "--pipe-name", args.pipe_name])
+    pid = resident.start()
+    print(json.dumps({"supervising_pid": pid}), flush=True)
+
+    def on_stop() -> None:
+        outcome = stop_resident(
+            stop_controller=controller, resident=resident, pipe_name=args.pipe_name
+        )
+        print(json.dumps(outcome), flush=True)
+
+    listener = None
+    if not args.no_hotkey:
+        listener = HotkeyListener(on_stop)
+        if listener.start():
+            print(json.dumps({"hotkey": "registered"}), flush=True)
+        else:
+            print(json.dumps({"warning": "hotkey registration failed"}), file=sys.stderr)
+            listener = None
+    try:
+        resident.wait()
+    except KeyboardInterrupt:
+        stop_resident(stop_controller=controller, resident=resident, pipe_name=args.pipe_name)
+    finally:
+        if listener is not None:
+            listener.stop()
+        resident.close()
     return 0
 
 

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from orion.application.gateway.schema_check import validate_arguments
 from orion.domain.action import ActionIntent, ActionRecord, Evidence, args_hash
 from orion.domain.models import CapabilitySpec
 from orion.shared.enums import ActionStatus, Effect, UndoPolicy
@@ -34,6 +35,9 @@ class DispatchResult:
     status: ActionStatus
     effect: str
     evidence: Evidence | None = None
+    # Untrusted worker report (JSON parsed from the worker); verifiers must
+    # check it against the real target before anything is marked completed.
+    output: dict[str, Any] | None = None
 
 
 def _sha256_file(path: Path) -> str:
@@ -88,6 +92,8 @@ class ActionGateway:
         spec = self._registry.get(capability_id)
         if spec is None:
             raise KeyError(f"Unknown capability: {capability_id}")
+        # 1. validate args against input_schema before anything is persisted
+        validate_arguments(spec.input_schema, args)
         # RULE-A: mutating capabilities only when the phase allows them;
         # read-only inspection is permitted in every phase.
         assert_capability_allowed(capability_id, read_only=spec.effects == Effect.READ_ONLY)
@@ -172,6 +178,7 @@ class ActionGateway:
             status=record.status,
             effect=spec.effects.value,
             evidence=record.evidence,
+            output=getattr(result, "parsed", None),
         )
 
     def reconcile_unknown(

@@ -44,6 +44,16 @@ UI_ALLOWED_INTERNAL = (
     "orion.infrastructure.ipc",
 )
 
+# The supervisor owns the Job Object, the global Stop hotkey and the pipe
+# client; it holds no domain/application/persistence state.
+SUPERVISOR_ALLOWED_INTERNAL = (
+    "orion.shared",
+    "orion.supervisor",
+    "orion.infrastructure.ipc",
+    "orion.infrastructure.os.windows",
+    "orion.infrastructure.workers",
+)
+
 
 def _imports(path: Path) -> set[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -84,12 +94,15 @@ def test_ui_imports_only_allowed_layers():
         assert not any(i.startswith("orion.resident") for i in imps), p
 
 
-def test_supervisor_imports_shared_only():
+def test_supervisor_imports_allowed_layers():
     for p in (SRC / "supervisor").glob("*.py"):
         imps = _imports(p)
-        assert not any(i.startswith("orion.infrastructure") for i in imps), p
-        assert not any(i.startswith("orion.domain") for i in imps), p
-        assert not any(i.startswith("orion.application") for i in imps), p
+        internal = {i for i in imps if i == "orion" or i.startswith("orion.")}
+        for module in internal:
+            assert _matches(module, SUPERVISOR_ALLOWED_INTERNAL), (p, module)
+        assert not any(
+            i.startswith(("orion.domain", "orion.application", "orion.resident")) for i in imps
+        ), p
 
 
 def test_windows_api_only_in_infrastructure():
@@ -129,15 +142,17 @@ def test_no_v1_legacy_paths():
 
 
 def test_capability_dispatch_only_via_gateway():
-    # No module outside application/gateway may call a capability execute/dispatch directly.
+    # Spawning processes that reference capability modules is only allowed in
+    # the worker layer or the gateway - never in resident/UI/supervisor code.
     gateway_dir = SRC / "application" / "gateway"
+    workers_dir = SRC / "infrastructure" / "workers"
     for p in _all_py():
-        if gateway_dir in p.parents:
+        if gateway_dir in p.parents or workers_dir in p.parents:
             continue
         text = p.read_text(encoding="utf-8")
-        # Direct subprocess execution of capability entrypoints is forbidden outside workers/gateway
-        if "subprocess" in text and "capabilities." in text:
-            assert "workers" in str(p.parent) or "gateway" in str(p.parent), p
+        spawns = "subprocess" in _imports(p) or "Popen" in text
+        if spawns and "capabilities" in text:
+            pytest.fail(f"{p} spawns processes while referencing capabilities")
 
 
 def test_naming_orion_everywhere():

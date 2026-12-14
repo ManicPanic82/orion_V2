@@ -197,6 +197,41 @@ class UnitOfWork:
         )
         return [_row_to_action(row) for row in rows]
 
+    def write_verification(
+        self,
+        *,
+        task_id: str,
+        verifier_id: str,
+        passed: bool,
+        level: str,
+        claims: list[dict[str, str]],
+        evidence: dict[str, Any],
+        verified_at: str,
+        id: str | None = None,
+    ) -> str:
+        from orion.shared.ids import new_id
+
+        verification_id = id or new_id("ver_")
+        conn = self._require_conn()
+        conn.execute(
+            """
+            INSERT INTO verification_results
+            (id, task_id, verifier_id, passed, level, claims, evidence, verified_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                verification_id,
+                task_id,
+                verifier_id,
+                int(passed),
+                level,
+                _json(claims),
+                _json(evidence),
+                verified_at,
+            ),
+        )
+        return verification_id
+
     def write_snapshot(
         self,
         aggregate_id: str,

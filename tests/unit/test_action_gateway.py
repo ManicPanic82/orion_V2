@@ -142,3 +142,28 @@ def test_intent_redacts_secrets():
     )
     gateway.dispatch("tsk_1", "workspace.inspect", {"path": ".", "api_token": "sekrit"})
     assert seen == [{"path": ".", "api_token": "<redacted>"}]
+
+
+def test_invalid_args_rejected_before_intent():
+    from dataclasses import replace
+
+    persisted: list[object] = []
+    spec = replace(
+        _inspect_spec(),
+        input_schema={
+            "type": "object",
+            "properties": {"path": {"type": "string"}},
+            "required": ["path"],
+            "additionalProperties": False,
+        },
+    )
+    gateway = ActionGateway(
+        {"workspace.inspect": spec},
+        persist_intent=lambda r: persisted.append(r),
+        runner=lambda ep, args: _FakeResult(),
+    )
+    with pytest.raises(ValueError, match="missing required property 'path'"):
+        gateway.dispatch("tsk_1", "workspace.inspect", {})
+    with pytest.raises(ValueError, match="unexpected property"):
+        gateway.dispatch("tsk_1", "workspace.inspect", {"path": ".", "bogus": 1})
+    assert persisted == []
