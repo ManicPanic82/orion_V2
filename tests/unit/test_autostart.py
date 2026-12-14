@@ -30,7 +30,11 @@ def test_install_builds_expected_schtasks_command(monkeypatch: pytest.MonkeyPatc
     cmd = calls[0]
     assert cmd[:4] == ["schtasks", "/create", "/tn", autostart.TASK_NAME]
     assert "/tr" in cmd
-    assert any("OrionResident.exe" in part for part in cmd)
+    task_command = cmd[cmd.index("/tr") + 1]
+    assert "OrionResident.exe" in task_command
+    # The installed task runs the resident in installed mode.
+    assert "--serve" in task_command
+    assert "--require-elevation" in task_command
     assert "/sc" in cmd and "ONLOGON" in cmd
     assert "/rl" in cmd and "HIGHEST" in cmd
     assert "/f" in cmd

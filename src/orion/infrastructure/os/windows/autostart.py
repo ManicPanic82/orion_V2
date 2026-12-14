@@ -12,15 +12,19 @@ from pathlib import Path
 TASK_NAME = "Orion Resident Logon"
 
 
-def install_autostart(exe_path: Path) -> None:
-    """schtasks /create /tn "Orion Resident Logon" /tr "<exe>" /sc ONLOGON /rl HIGHEST"""
+DEFAULT_RESIDENT_ARGUMENTS = "--serve --require-elevation"
+
+
+def install_autostart(exe_path: Path, arguments: str = DEFAULT_RESIDENT_ARGUMENTS) -> None:
+    """schtasks /create /tn "Orion Resident Logon" /tr "<exe> --serve --require-elevation" /sc ONLOGON /rl HIGHEST"""
+    task_command = f'"{exe_path}" {arguments}'.strip()
     cmd = [
         "schtasks",
         "/create",
         "/tn",
         TASK_NAME,
         "/tr",
-        f'"{exe_path}"',
+        task_command,
         "/sc",
         "ONLOGON",
         "/rl",

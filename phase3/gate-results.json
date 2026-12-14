@@ -50,8 +50,8 @@
     {
       "id": "elevated_startup",
       "requirement": "Elevated startup",
-      "status": "DEFERRED_INSTALLER",
-      "evidence": "Autostart infrastructure exists (`orion-resident --autostart install` -> schtasks ONLOGON with /rl HIGHEST, unit-tested with a mocked subprocess). The one-folder dev build is asInvoker so CI can run it; UAC elevation is an installer/logon-task concern for the Phase 11 hardening. No elevation is claimed or tested here."
+      "status": "PASSED_UP_TO_UAC",
+      "evidence": "Installed mode is gated: `orion-resident --serve --require-elevation` exits 5 with 'elevation required for installed mode…' when the token is not elevated - verified by a real run in this unelevated shell and by tests/integration/test_resident_cli.py with a simulated unelevated token; the decision function is unit-tested for both branches (tests/unit/test_elevation.py). The logon task is created with `schtasks … ONLOGON /rl HIGHEST` and now runs `OrionResident.exe --serve --require-elevation` (tests/unit/test_autostart.py asserts the task command). UAC consent itself is interactive and can only be exercised at install time; no elevation is claimed beyond the verified check."
     },
     {
       "id": "eval_50_cases",

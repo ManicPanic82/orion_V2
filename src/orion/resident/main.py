@@ -48,7 +48,19 @@ def main(argv: list[str] | None = None) -> int:
         help="manage the optional logon-start scheduled task and exit",
     )
     parser.add_argument("--autostart-exe", type=Path, default=None)
+    parser.add_argument(
+        "--require-elevation",
+        action="store_true",
+        help="installed mode: refuse to start when not elevated (UAC)",
+    )
     args = parser.parse_args(argv)
+
+    from orion.infrastructure.os.windows.elevation import check_elevation
+
+    elevation = check_elevation(args.require_elevation)
+    if not elevation.ok:
+        print(json.dumps({"error": elevation.reason}), file=sys.stderr)
+        return 5
 
     if args.autostart is not None:
         from orion.infrastructure.os.windows.autostart import (
