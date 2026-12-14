@@ -37,6 +37,9 @@ class ActivityPage(QWidget):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
+        self._away = QLabel("")
+        self._away.setVisible(False)
+        root.addWidget(self._away)
         root.addWidget(
             QLabel(
                 "When Orion works on something, you'll see it here — with what "
@@ -69,6 +72,13 @@ class ActivityPage(QWidget):
         root.addLayout(body, 1)
 
     # ── events ────────────────────────────────────────────────────────
+    def set_away_summary(self, text: str) -> None:
+        self._away.setText(text)
+        self._away.setVisible(bool(text))
+
+    def away_summary_text(self) -> str:
+        return self._away.text()
+
     def append_events(self, events: list[dict[str, Any]]) -> None:
         for event in events:
             item = QListWidgetItem(f"{event.get('event_type')} · {event.get('created_at', '')}")

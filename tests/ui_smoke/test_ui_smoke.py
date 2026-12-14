@@ -228,3 +228,19 @@ def test_activity_detail_shows_and_adds_project_notes(app, monkeypatch) -> None:
     finally:
         page.deleteLater()
         app.processEvents()
+
+
+def test_away_summary_renders(app) -> None:
+    from orion.ui.app import MainWindow
+
+    window = MainWindow()
+    try:
+        assert window._activity.away_summary_text() == ""
+        window.show_away_summary(3)
+        assert window._activity.away_summary_text() == "While you were away: 3 new activity events"
+        window.show_away_summary(1)
+        assert "1 new activity event" in window._activity.away_summary_text()
+    finally:
+        window._allow_close = True
+        window.close()
+        app.processEvents()

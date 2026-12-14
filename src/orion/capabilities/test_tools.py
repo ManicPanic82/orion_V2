@@ -16,7 +16,7 @@ from typing import Any
 
 from orion.capabilities.base import Capability, CapabilityResult
 from orion.domain.models import CapabilitySpec, Limits
-from orion.infrastructure.workers.shell import limit_text, run_captured
+from orion.infrastructure.workers.shell import run_captured
 from orion.shared.enums import Effect, UndoPolicy
 
 
@@ -87,9 +87,14 @@ class TestRun(Capability):
         if "pytest" in command:
             command = f'{command} --junitxml="{junit_path}"'
 
-        run = run_captured(command, cwd=cwd, timeout_s=self.spec.limits.timeout_ms / 1000.0)
-        stdout, out_trunc = limit_text(run["stdout"], self.spec.limits.max_output_bytes)
-        stderr, err_trunc = limit_text(run["stderr"], self.spec.limits.max_output_bytes)
+        run = run_captured(
+            command,
+            cwd=cwd,
+            timeout_s=self.spec.limits.timeout_ms / 1000.0,
+            max_stdout=self.spec.limits.max_output_bytes,
+            max_stderr=self.spec.limits.max_output_bytes,
+        )
+        stdout, stderr = run["stdout"], run["stderr"]
         junit = parse_junit(junit_path) if junit_path.exists() else None
         success = run["exit_code"] == 0 and not run["timed_out"]
         return CapabilityResult(
@@ -100,7 +105,7 @@ class TestRun(Capability):
                 "junit": junit,
                 "stdout": stdout,
                 "stderr": stderr,
-                "truncated": out_trunc or err_trunc,
+                "truncated": run["truncated"],
                 "timed_out": run["timed_out"],
             },
             error="Tests timed out; process tree terminated" if run["timed_out"] else None,

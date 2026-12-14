@@ -14,7 +14,7 @@ from typing import Any
 
 from orion.capabilities.base import Capability, CapabilityResult
 from orion.domain.models import CapabilitySpec, Limits
-from orion.infrastructure.workers.shell import limit_text, run_captured
+from orion.infrastructure.workers.shell import run_captured
 from orion.shared.enums import Effect, UndoPolicy
 
 
@@ -61,9 +61,14 @@ class ShellExec(Capability):
             return CapabilityResult(success=False, error=f"Working directory not found: {cwd}")
         requested_ms = int(args.get("timeout_ms") or self.spec.limits.timeout_ms)
         timeout_s = min(requested_ms, self.spec.limits.timeout_ms) / 1000.0
-        run = run_captured(command, cwd=cwd, timeout_s=timeout_s)
-        stdout, out_trunc = limit_text(run["stdout"], self.spec.limits.max_output_bytes)
-        stderr, err_trunc = limit_text(run["stderr"], self.spec.limits.max_output_bytes)
+        run = run_captured(
+            command,
+            cwd=cwd,
+            timeout_s=timeout_s,
+            max_stdout=self.spec.limits.max_output_bytes,
+            max_stderr=self.spec.limits.max_output_bytes,
+        )
+        stdout, stderr = run["stdout"], run["stderr"]
         success = run["exit_code"] == 0 and not run["timed_out"]
         return CapabilityResult(
             success=success,
@@ -73,7 +78,7 @@ class ShellExec(Capability):
                 "stderr": stderr,
                 "exit_code": run["exit_code"],
                 "timed_out": run["timed_out"],
-                "truncated": out_trunc or err_trunc,
+                "truncated": run["truncated"],
             },
             error="Command timed out; process tree terminated" if run["timed_out"] else None,
         )

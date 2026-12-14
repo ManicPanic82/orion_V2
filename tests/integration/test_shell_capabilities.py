@@ -80,3 +80,17 @@ def test_test_run_parses_junit(tmp_path: Path):
 
 def test_parse_junit_missing_file(tmp_path: Path):
     assert parse_junit(tmp_path / "missing.xml")["tests"] == 0
+
+def test_flooding_output_is_bounded(tmp_path: Path):
+    from orion.infrastructure.workers.shell import run_captured
+
+    run = run_captured(
+        f'"{sys.executable}" -c "print(chr(120) * 200000)"',
+        cwd=tmp_path,
+        timeout_s=60,
+        max_stdout=1000,
+        max_stderr=1000,
+    )
+    assert run["exit_code"] == 0
+    assert run["truncated"] is True
+    assert len(run["stdout"]) <= 1100  # bounded prefix + marker

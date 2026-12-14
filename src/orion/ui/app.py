@@ -145,6 +145,12 @@ class MainWindow(QMainWindow):
     def set_settings_text(self, text: str) -> None:
         self._settings_label.setText(text)
 
+    def show_away_summary(self, event_count: int) -> None:
+        self._activity.set_away_summary(
+            f"While you were away: {event_count} new activity event"
+            f"{'s' if event_count != 1 else ''}"
+        )
+
     def apply_state(self, state: ResidentState) -> None:
         if not state.connected or state.status is None:
             self._resident_status.setText("Resident: not connected")
@@ -174,11 +180,24 @@ class Application:
         win.show()
         win.resize(960, 640)
 
+        from PySide6.QtCore import QSettings, QTimer
+
+        settings = QSettings("Orion", "Orion")
         monitor = ResidentMonitor()
-        from PySide6.QtCore import QTimer
+        # Resync from where this UI last left off: first poll returns what
+        # happened while it was closed ("While you were away").
+        last_seen = settings.value("last_seen_seq", 0)
+        monitor.last_seq = int(last_seen) if isinstance(last_seen, (int, str)) else 0
+        first_poll = {"pending": True}
 
         def poll() -> None:
-            win.apply_state(monitor.poll())
+            state = monitor.poll()
+            win.apply_state(state)
+            if first_poll["pending"] and state.connected:
+                first_poll["pending"] = False
+                if state.events:
+                    win.show_away_summary(len(state.events))
+            settings.setValue("last_seen_seq", monitor.last_seq)
 
         timer = QTimer()
         timer.timeout.connect(poll)
