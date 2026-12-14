@@ -1,0 +1,7 @@
+{
+  "job": "J2",
+  "task": "Check this repo and list what looks broken.",
+  "workspace": "project",
+  "target_file": null,
+  "test_command": "python -m pytest -q"
+}

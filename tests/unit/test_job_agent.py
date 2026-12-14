@@ -27,13 +27,13 @@ class ScriptedModel:
     def name(self) -> str:
         return "scripted"
 
-    def health(self):  # noqa: ANN201 - test double
+    def health(self):
         return None
 
-    def inventory(self):  # noqa: ANN201 - test double
+    def inventory(self):
         return []
 
-    async def generate(self, request):  # noqa: ANN001, ANN201
+    async def generate(self, request):
         self.calls.append(request)
         turn = self.turns[min(len(self.calls) - 1, len(self.turns) - 1)]
         for item in turn:
@@ -51,7 +51,7 @@ class FakeGateway:
         self.calls: list[tuple[str, dict]] = []
         self.success = success
 
-    def dispatch(self, task_id, capability_id, args, target=None):  # noqa: ANN001, ANN201
+    def dispatch(self, task_id, capability_id, args, target=None):
         self.calls.append((capability_id, args))
         return DispatchResult(
             success=self.success,

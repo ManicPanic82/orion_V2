@@ -44,6 +44,7 @@ class JobRun:
     final: dict[str, Any] | None = None
     error: str | None = None
     tool_actions: list[str] = field(default_factory=list)
+    tool_results: list[dict[str, Any]] = field(default_factory=list)
     prompt_tokens: int = 0
     completion_tokens: int = 0
     repaired: bool = False
@@ -162,6 +163,9 @@ class CodingJobAgent:
                     target=str(arguments.get("path") or "") or None,
                 )
                 run.tool_actions.append(dispatch.record_id)
+                run.tool_results.append(
+                    {"capability": name, "status": dispatch.status.value, "output": dispatch.output}
+                )
                 history.extend(
                     [
                         HistoryTurn(

@@ -81,6 +81,7 @@ def test_test_run_parses_junit(tmp_path: Path):
 def test_parse_junit_missing_file(tmp_path: Path):
     assert parse_junit(tmp_path / "missing.xml")["tests"] == 0
 
+
 def test_flooding_output_is_bounded(tmp_path: Path):
     from orion.infrastructure.workers.shell import run_captured
 

@@ -1,0 +1,7 @@
+{
+  "job": "J5",
+  "task": "Add tests for this module.",
+  "workspace": "project",
+  "target_file": "strings.py",
+  "test_command": "python -m pytest -q"
+}

@@ -1,0 +1,7 @@
+{
+  "job": "J4",
+  "task": "Fix this failing test.",
+  "workspace": "project",
+  "target_file": "range.py",
+  "test_command": "python -m pytest -q"
+}

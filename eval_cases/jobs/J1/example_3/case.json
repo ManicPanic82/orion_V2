@@ -1,0 +1,7 @@
+{
+  "job": "J1",
+  "task": "Where is retry policy implemented, and what would changing it affect?",
+  "workspace": "project",
+  "target_file": null,
+  "test_command": "python -m pytest -q"
+}

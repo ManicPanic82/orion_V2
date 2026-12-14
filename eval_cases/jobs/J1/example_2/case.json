@@ -1,0 +1,7 @@
+{
+  "job": "J1",
+  "task": "Where is login handled, and what calls it?",
+  "workspace": "project",
+  "target_file": null,
+  "test_command": "python -m pytest -q"
+}

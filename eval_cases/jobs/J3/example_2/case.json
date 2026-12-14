@@ -1,0 +1,7 @@
+{
+  "job": "J3",
+  "task": "Run the tests and tell me why they fail.",
+  "workspace": "project",
+  "target_file": null,
+  "test_command": "python -m pytest -q"
+}
