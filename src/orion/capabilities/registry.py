@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from orion.capabilities.base import Capability
 from orion.capabilities.file_tools import FileDelete, FileWrite
+from orion.capabilities.git_tools import GitDiff, GitSnapshot
 from orion.capabilities.workspace_inspect import WorkspaceInspect
 from orion.domain.models import CapabilitySpec, select_capabilities
 from orion.shared.enums import Effect
@@ -73,6 +74,6 @@ def default_registry(
     registry = CapabilityRegistry(satisfied_level)
     registry.register(WorkspaceInspect())
     # Writes register only when the safety ladder allows them (backup + drill).
-    for capability in (FileWrite(), FileDelete()):
+    for capability in (FileWrite(), FileDelete(), GitSnapshot(), GitDiff()):
         registry.register_if_allowed(capability)
     return registry
