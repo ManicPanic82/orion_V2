@@ -31,7 +31,7 @@ def runtime_with_backup(
     try:
         config = OrionConfig.model_validate({"backup": {"directory": str(tmp_path / "backups")}})
         runtime = ResidentRuntime(config, db, tmp_path / "stop.json", pipe_name="unused")
-        assert runtime.safety_level == SafetyLevel.FILE_GIT_WRITES
+        assert runtime.safety_level >= SafetyLevel.FILE_GIT_WRITES
         yield runtime
     finally:
         set_current_phase(previous)

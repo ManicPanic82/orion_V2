@@ -34,7 +34,7 @@ def engine_env(
     try:
         config = OrionConfig.model_validate({"backup": {"directory": str(tmp_path / "backups")}})
         runtime = ResidentRuntime(config, db, tmp_path / "stop.json", pipe_name="unused")
-        assert runtime.safety_level == SafetyLevel.FILE_GIT_WRITES
+        assert runtime.safety_level >= SafetyLevel.FILE_GIT_WRITES
         engine = TaskEngine(runtime.db_path, runtime.gateway, runtime.verifiers)
         yield engine, runtime
     finally:

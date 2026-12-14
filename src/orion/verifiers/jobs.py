@@ -158,6 +158,11 @@ def find_weakened_tests(before: dict[str, str], after: dict[str, str]) -> list[s
             problems.append(
                 f"{path}: fewer assertions ({old.count('assert ')} -> {new.count('assert ')})"
             )
+        old_asserts = {line.strip() for line in old.splitlines() if "assert " in line}
+        new_asserts = {line.strip() for line in new.splitlines() if "assert " in line}
+        changed = old_asserts - new_asserts
+        if changed:
+            problems.append(f"{path}: changed/removed assertions {sorted(changed)[:3]}")
         if new.count("skip") > old.count("skip"):
             problems.append(f"{path}: added skip")
         if new.count("xfail") > old.count("xfail"):

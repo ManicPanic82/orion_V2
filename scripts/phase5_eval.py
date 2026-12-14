@@ -32,6 +32,42 @@ OUT = ROOT / "phase5" / "results" / "job-eval.json"
 JOB_KINDS = ("J1", "J2", "J3", "J4", "J5")
 
 
+def _final_check(kind: str, workspace: Path):
+    """Host-side check of a final answer, fed back to the model for one repair."""
+    from orion.domain.models import VerificationContext
+    from orion.verifiers.jobs import EvidenceCitationVerifier, SymbolExistsVerifier
+
+    def check(final: dict[str, Any]) -> str | None:
+        citations = final.get("citations", [])
+        if kind == "J1":
+            result = SymbolExistsVerifier().verify(
+                VerificationContext(
+                    workspace_path=str(workspace), metadata={"citations": citations}
+                )
+            )
+            if result.passed:
+                return None
+            return (
+                f"{result.claims[0].text} - cite code text that appears VERBATIM in each "
+                "file (e.g. 'def save'), not the file name"
+            )
+        if kind == "J2":
+            result = EvidenceCitationVerifier().verify(
+                VerificationContext(
+                    workspace_path=str(workspace), metadata={"citations": citations}
+                )
+            )
+            if result.passed:
+                return None
+            return (
+                f"{result.claims[0].text} - line numbers are 1-based and snippets must "
+                "be copied exactly from that line"
+            )
+        return None
+
+    return check
+
+
 def _test_files(workspace: Path) -> dict[str, str]:
     return {
         str(p.relative_to(workspace)): p.read_text(encoding="utf-8")
@@ -119,6 +155,7 @@ def main() -> int:
                     runtime.registry.specs(),
                     model_id=args.model,
                     num_ctx=args.num_ctx,
+                    final_check=_final_check(kind, workspace),
                 )
                 job_run = asyncio.run(agent.run(definition, str(workspace), case["task"]))
                 grade = _grade(
@@ -144,6 +181,14 @@ def main() -> int:
                         "completion_tokens": job_run.completion_tokens,
                         "final": job_run.final,
                     },
+                    "tool_results": [
+                        {
+                            "capability": item["capability"],
+                            "status": item["status"],
+                            "output": json.dumps(item["output"])[:600],
+                        }
+                        for item in job_run.tool_results[-4:]
+                    ],
                 }
                 results.append(result)
                 print(

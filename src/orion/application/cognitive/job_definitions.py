@@ -10,16 +10,28 @@ from orion.application.cognitive.job_agent import JobDefinition
 
 _CITATION_SYMBOL = {
     "type": "object",
-    "properties": {"path": {"type": "string"}, "symbol": {"type": "string"}},
+    "properties": {
+        "path": {"type": "string", "description": "file path inside the workspace"},
+        "symbol": {
+            "type": "string",
+            "description": (
+                "code text that appears VERBATIM in that file, e.g. 'def save' "
+                "or 'class Stack' (not the file name)"
+            ),
+        },
+    },
     "required": ["path", "symbol"],
 }
 
 _CITATION_LINES = {
     "type": "object",
     "properties": {
-        "path": {"type": "string"},
-        "line": {"type": "integer"},
-        "snippet": {"type": "string"},
+        "path": {"type": "string", "description": "file path inside the workspace"},
+        "line": {"type": "integer", "description": "1-based line number"},
+        "snippet": {
+            "type": "string",
+            "description": "exact text from that line, copied verbatim",
+        },
         "claim": {"type": "string"},
     },
     "required": ["path", "line", "snippet"],
@@ -28,7 +40,7 @@ _CITATION_LINES = {
 J1_EXPLAIN = JobDefinition(
     kind="J1",
     objective="Explain where something is handled and what changing it would affect",
-    allowed_capabilities=("workspace.inspect",),
+    allowed_capabilities=("workspace.inspect", "file.read"),
     output_schema={
         "type": "object",
         "properties": {
@@ -42,7 +54,7 @@ J1_EXPLAIN = JobDefinition(
 J2_HEALTH = JobDefinition(
     kind="J2",
     objective="Check this repo and list what looks broken, citing evidence per finding",
-    allowed_capabilities=("workspace.inspect",),
+    allowed_capabilities=("workspace.inspect", "file.read"),
     output_schema={
         "type": "object",
         "properties": {
@@ -51,12 +63,16 @@ J2_HEALTH = JobDefinition(
         },
         "required": ["citations", "summary"],
     },
+    hint=(
+        "To cite a line: call file.read with line_numbers=true, then copy the "
+        "snippet EXACTLY from the numbered line (line numbers are 1-based)."
+    ),
 )
 
 J3_TRIAGE = JobDefinition(
     kind="J3",
     objective="Run the tests and explain why they fail, matching the real exit code",
-    allowed_capabilities=("test.run",),
+    allowed_capabilities=("workspace.inspect", "file.read", "test.run"),
     output_schema={
         "type": "object",
         "properties": {
@@ -71,7 +87,7 @@ J3_TRIAGE = JobDefinition(
 J4_FIX = JobDefinition(
     kind="J4",
     objective="Fix this failing test without weakening any test",
-    allowed_capabilities=("workspace.inspect", "file.write", "test.run"),
+    allowed_capabilities=("workspace.inspect", "file.read", "file.write", "test.run"),
     output_schema={
         "type": "object",
         "properties": {
@@ -86,7 +102,7 @@ J4_FIX = JobDefinition(
 J5_ADD_TESTS = JobDefinition(
     kind="J5",
     objective="Add tests for this module; they must fail if the behaviour is broken",
-    allowed_capabilities=("workspace.inspect", "file.write", "test.run"),
+    allowed_capabilities=("workspace.inspect", "file.read", "file.write", "test.run"),
     output_schema={
         "type": "object",
         "properties": {

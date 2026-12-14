@@ -116,8 +116,77 @@ class FileDelete(Capability):
         return CapabilityResult(success=True, output={"path": str(path), "deleted": True})
 
 
+@dataclass
+class FileRead(Capability):
+    spec: CapabilitySpec = field(
+        default_factory=lambda: CapabilitySpec(
+            id="file.read",
+            version="1.0.0",
+            description="Read a text file (bounded) from the workspace.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "max_bytes": {"type": "integer", "minimum": 1},
+                    "line_numbers": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "prefix each line with its 1-based number",
+                    },
+                },
+                "required": ["path"],
+                "additionalProperties": False,
+            },
+            output_schema={
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "text": {"type": "string"},
+                    "truncated": {"type": "boolean"},
+                    "sha256": {"type": "string"},
+                },
+            },
+            effects=Effect.READ_ONLY,
+            undo=UndoPolicy.NONE,
+            limits=Limits(timeout_ms=10_000, max_output_bytes=262_144),
+            reconcile=False,
+            entrypoint="file_tools:read",
+            user_description="Read a file.",
+        )
+    )
+
+    def __call__(self, args: dict[str, Any]) -> CapabilityResult:
+        path = Path(args["path"]).resolve()
+        if not path.is_file():
+            return CapabilityResult(success=False, error=f"File not found: {path}")
+        limit = min(
+            int(args.get("max_bytes") or self.spec.limits.max_output_bytes),
+            self.spec.limits.max_output_bytes,
+        )
+        data = path.read_bytes()
+        truncated = len(data) > limit
+        text = data[:limit].decode("utf-8", "replace")
+        if args.get("line_numbers"):
+            text = "\n".join(
+                f"{number:>5}  {line}" for number, line in enumerate(text.splitlines(), start=1)
+            )
+        return CapabilityResult(
+            success=True,
+            output={
+                "path": str(path),
+                "text": text,
+                "truncated": truncated,
+                "sha256": hashlib.sha256(data).hexdigest(),
+            },
+        )
+
+
 def write(args: dict[str, Any]) -> CapabilityResult:
     return FileWrite()(args)
+
+
+def read(args: dict[str, Any]) -> CapabilityResult:
+    return FileRead()(args)
 
 
 def delete(args: dict[str, Any]) -> CapabilityResult:

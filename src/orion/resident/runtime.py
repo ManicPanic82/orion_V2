@@ -166,7 +166,10 @@ class ResidentRuntime:
             self._safety_note = f"backup/restore drill failed: {exc}"
             return SafetyLevel.UNREACHABLE_BACKUP
         self._safety_note = drill.detail or "restore drill passed"
-        return SafetyLevel.FILE_GIT_WRITES if drill.passed else SafetyLevel.UNREACHABLE_BACKUP
+        # With the drill passed, this build's ladder reaches L7: shell and
+        # build/test execution exist with timeouts, bounded output and
+        # process-tree cleanup (Phase 5).
+        return SafetyLevel.SHELL_BUILD_TEST if drill.passed else SafetyLevel.UNREACHABLE_BACKUP
 
     # ── control plane (thread-safe; called from the pipe thread) ──────
     def status(self) -> dict[str, Any]:

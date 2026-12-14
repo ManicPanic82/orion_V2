@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import psutil
@@ -41,16 +42,20 @@ ROOT = Path(__file__).resolve().parents[2]
 STEPS = ["job_claim", "worker_start", "mid_worker", "post_worker"]
 
 
-def _wait_dead(pid: int, timeout_s: float = 15.0) -> None:
+def _wait_dead(pid: int, since: float, timeout_s: float = 15.0) -> None:
+    """Wait for a pid to die; a pid created after ``since`` is a reuse, not ours."""
     try:
         process = psutil.Process(pid)
     except psutil.NoSuchProcess:
         return
+    if process.create_time() > since:
+        return  # the original process died and Windows reused the pid
     process.wait(timeout=timeout_s)  # raises TimeoutExpired if it survived
 
 
 @pytest.mark.parametrize("step", STEPS)
 def test_kill_at_each_step_loses_nothing(tmp_path: Path, step: str) -> None:
+    started_at = time.time()
     db = tmp_path / f"crash-{step}.db"
     migrate(db)
     env = dict(os.environ)
@@ -75,7 +80,7 @@ def test_kill_at_each_step_loses_nothing(tmp_path: Path, step: str) -> None:
 
     # 2. Job-Object kill-on-close took the orphaned worker with it.
     for pid in payload["worker_pids"]:
-        _wait_dead(pid)
+        _wait_dead(pid, since=started_at)
 
     # 3. Restart recovery: scheduler + actions.
     runtime = ResidentRuntime(

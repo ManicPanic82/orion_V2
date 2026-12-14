@@ -1,0 +1,148 @@
+{
+  "suite": "orion.phase5.job_eval",
+  "recorded_at": "2026-12-14T20:28:07.861303+00:00",
+  "model": "orion-heretic-q4km:latest",
+  "runs_per_example": 1,
+  "error": null,
+  "jobs": {
+    "J2": {
+      "runs": 3,
+      "passed": 3,
+      "rate": 1.0,
+      "supported": true,
+      "label": "supported"
+    }
+  },
+  "results": [
+    {
+      "job": "J2",
+      "example": "example_1",
+      "run": 0,
+      "passed": true,
+      "grade": {
+        "passed": true,
+        "detail": "2 confirmed, 0 suspected"
+      },
+      "agent": {
+        "steps": 3,
+        "error": null,
+        "repaired": false,
+        "tool_actions": 2,
+        "prompt_tokens": 2259,
+        "completion_tokens": 249,
+        "final": {
+          "citations": [
+            {
+              "line": 2,
+              "path": "mathx.py",
+              "snippet": "return a / b"
+            },
+            {
+              "line": 5,
+              "path": "mathx.py",
+              "snippet": "def average(values):"
+            }
+          ],
+          "summary": "The 'average' function divides by the length of the values list without checking if it is zero, causing a ZeroDivisionError if an empty list is passed. Additionally, the 'divide' function lacks input validation for zero denominators."
+        }
+      },
+      "tool_results": [
+        {
+          "capability": "workspace.inspect",
+          "status": "succeeded",
+          "output": "{\"success\": true, \"exit_code\": 0, \"output\": {\"files\": [\"mathx.py\"], \"counts\": {\"total\": 1, \"by_extension\": {\".py\": 1}}}, \"error\": null}"
+        },
+        {
+          "capability": "file.read",
+          "status": "succeeded",
+          "output": "{\"success\": true, \"exit_code\": 0, \"output\": {\"path\": \"C:\\\\Users\\\\Richard\\\\AppData\\\\Local\\\\Temp\\\\orion-J2-0-se6c1x5n\\\\ws\\\\mathx.py\", \"text\": \"    1  def divide(a, b):\\n    2      return a / b\\n    3  \\n    4  \\n    5  def average(values):\\n    6      total = 0\\n    7      for value in values:\\n    8          total += value\\n    9      return divide(total, len(values))\", \"truncated\": false, \"sha256\": \"4dc548c008daaf09b4b2222cb8f9a8a80d2655e54b285db71c95c822fbf5df8b\"}, \"error\": null}"
+        }
+      ]
+    },
+    {
+      "job": "J2",
+      "example": "example_2",
+      "run": 0,
+      "passed": true,
+      "grade": {
+        "passed": true,
+        "detail": "1 confirmed, 0 suspected"
+      },
+      "agent": {
+        "steps": 3,
+        "error": null,
+        "repaired": false,
+        "tool_actions": 2,
+        "prompt_tokens": 2250,
+        "completion_tokens": 255,
+        "final": {
+          "citations": [
+            {
+              "line": 3,
+              "path": "C:\\Users\\Richard\\AppData\\Local\\Temp\\orion-J2-0-77a4lbih\\ws\\parser.py",
+              "snippet": "return key.strip(), int(value)"
+            }
+          ],
+          "summary": "The `parse_line` function on line 3 assumes the `value` part of the input line is always a valid integer, which will raise a `ValueError` if the value contains non-numeric characters or is empty."
+        }
+      },
+      "tool_results": [
+        {
+          "capability": "workspace.inspect",
+          "status": "succeeded",
+          "output": "{\"success\": true, \"exit_code\": 0, \"output\": {\"files\": [\"parser.py\"], \"counts\": {\"total\": 1, \"by_extension\": {\".py\": 1}}}, \"error\": null}"
+        },
+        {
+          "capability": "file.read",
+          "status": "succeeded",
+          "output": "{\"success\": true, \"exit_code\": 0, \"output\": {\"path\": \"C:\\\\Users\\\\Richard\\\\AppData\\\\Local\\\\Temp\\\\orion-J2-0-77a4lbih\\\\ws\\\\parser.py\", \"text\": \"    1  def parse_line(line):\\n    2      key, value = line.split('=')\\n    3      return key.strip(), int(value)\\n    4  \\n    5  \\n    6  def parse_all(lines):\\n    7      return dict(parse_line(line) for line in lines)\", \"truncated\": false, \"sha256\": \"fbcc2521154166ff11bf8c9b6793f73d398f9e75aee8e472b418c471e8c4a324\"}, \"error\": null}"
+        }
+      ]
+    },
+    {
+      "job": "J2",
+      "example": "example_3",
+      "run": 0,
+      "passed": true,
+      "grade": {
+        "passed": true,
+        "detail": "2 confirmed, 0 suspected"
+      },
+      "agent": {
+        "steps": 3,
+        "error": null,
+        "repaired": false,
+        "tool_actions": 2,
+        "prompt_tokens": 2233,
+        "completion_tokens": 282,
+        "final": {
+          "citations": [
+            {
+              "line": 5,
+              "path": "C:\\Users\\Richard\\AppData\\Local\\Temp\\orion-J2-0-r_3fyy19\\ws\\cache.py",
+              "snippet": "return CACHE[key]"
+            },
+            {
+              "line": 9,
+              "path": "C:\\Users\\Richard\\AppData\\Local\\Temp\\orion-J2-0-r_3fyy19\\ws\\cache.py",
+              "snippet": "CACHE[key] = value"
+            }
+          ],
+          "summary": "The cache implementation lacks error handling for missing keys. Line 5 will raise a KeyError if the key does not exist, and line 9 will raise a TypeError if the value is not hashable."
+        }
+      },
+      "tool_results": [
+        {
+          "capability": "workspace.inspect",
+          "status": "succeeded",
+          "output": "{\"success\": true, \"exit_code\": 0, \"output\": {\"files\": [\"cache.py\"], \"counts\": {\"total\": 1, \"by_extension\": {\".py\": 1}}}, \"error\": null}"
+        },
+        {
+          "capability": "file.read",
+          "status": "succeeded",
+          "output": "{\"success\": true, \"exit_code\": 0, \"output\": {\"path\": \"C:\\\\Users\\\\Richard\\\\AppData\\\\Local\\\\Temp\\\\orion-J2-0-r_3fyy19\\\\ws\\\\cache.py\", \"text\": \"    1  CACHE = {}\\n    2  \\n    3  \\n    4  def get(key):\\n    5      return CACHE[key]\\n    6  \\n    7  \\n    8  def put(key, value):\\n    9      CACHE[key] = value\", \"truncated\": false, \"sha256\": \"4fa70441b4cce13477603aadeb3e97d7a0bfb8b00c7a3f5cd4fa350c0457de40\"}, \"error\": null}"
+        }
+      ]
+    }
+  ]
+}

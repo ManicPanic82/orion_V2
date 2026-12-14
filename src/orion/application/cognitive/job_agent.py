@@ -16,6 +16,7 @@ this loop only produces the transcript + final structured answer.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -35,6 +36,7 @@ class JobDefinition:
     allowed_capabilities: tuple[str, ...] = ()
     output_schema: dict[str, Any] = field(default_factory=dict)
     max_steps: int = 6
+    hint: str = ""
 
 
 @dataclass
@@ -80,12 +82,15 @@ def _extract_json(text: str) -> dict[str, Any] | None:
 
 
 def _system_prompt(job: JobDefinition) -> str:
+    schema = json.dumps(job.output_schema, sort_keys=True) if job.output_schema else "{}"
     return (
         f"You are Orion running coding job {job.kind}: {job.objective}. "
         "Use the provided tools when you need facts from the computer; the host "
         "executes them and returns real results. When you are done, reply with "
-        "ONLY a JSON object matching the required schema - no prose, no markdown. "
+        "ONLY a JSON object matching this schema - no prose, no markdown:\n"
+        f"{schema}\n"
         "Never claim a result the tool output does not show."
+        + (f"\n{job.hint}" if job.hint else "")
     )
 
 
@@ -100,6 +105,7 @@ class CodingJobAgent:
         num_ctx: int = 8192,
         temperature: float = 0.0,
         max_prompt_steps: int = 6,
+        final_check: Callable[[dict[str, Any]], str | None] | None = None,
     ) -> None:
         self.model = model
         self.gateway = gateway
@@ -108,6 +114,9 @@ class CodingJobAgent:
         self.num_ctx = num_ctx
         self.temperature = temperature
         self.max_prompt_steps = max_prompt_steps
+        # Host-side semantic check of the final answer; returns an error text
+        # to give the model one chance to repair, or None when acceptable.
+        self.final_check = final_check
 
     async def run(self, job: JobDefinition, workspace: str, task_text: str) -> JobRun:
         run = JobRun(kind=job.kind)
@@ -119,6 +128,10 @@ class CodingJobAgent:
         user_message = f"{task_text}\n\nWorkspace: {workspace}"
         repaired = False
 
+        constrained = False
+        tool_calls_made = 0
+        seen_calls: set[str] = set()
+        max_tool_calls = 2  # then the model must answer
         for step in range(1, job.max_steps + 1):
             run.steps = step
             request = build_request(
@@ -129,8 +142,12 @@ class CodingJobAgent:
                 user_message=user_message,
                 budget=budget,
                 num_ctx=self.num_ctx,
-                tools=tools,
+                # The repair/final ask is a pure JSON generation: no tools and
+                # Ollama's structured-output grammar constrains it to the schema.
+                tools=() if constrained else tools,
                 temperature=self.temperature,
+                response_format=job.output_schema if constrained else None,
+                deadline_ms=120_000,
             )
             try:
                 text, calls, usage = await self._stream(request)
@@ -144,6 +161,10 @@ class CodingJobAgent:
                 call = calls[0]
                 name = str(call.get("name", ""))
                 arguments = call.get("arguments") or {}
+                tool_calls_made += 1
+                signature = json.dumps([name, arguments], sort_keys=True)
+                duplicate = signature in seen_calls
+                seen_calls.add(signature)
                 if name not in self.specs or name not in job.allowed_capabilities:
                     history.extend(
                         [
@@ -193,6 +214,17 @@ class CodingJobAgent:
                         ),
                     ]
                 )
+                if tool_calls_made >= max_tool_calls or duplicate:
+                    constrained = True
+                    history.append(
+                        HistoryTurn(
+                            role="user",
+                            content=(
+                                "You have enough information. Reply now with ONLY the "
+                                "final JSON object matching the schema."
+                            ),
+                        )
+                    )
                 continue
 
             final = _extract_json(text)
@@ -206,12 +238,17 @@ class CodingJobAgent:
                     reason = str(exc)
                     final = None
             if final is not None:
-                run.final = final
-                return run
+                semantic_error = self.final_check(final) if self.final_check else None
+                if semantic_error is None:
+                    run.final = final
+                    return run
+                reason = semantic_error
+                final = None
             if repaired:
                 run.error = f"invalid output after one repair: {reason}"
                 return run
             repaired = True
+            constrained = True
             run.repaired = True
             history.extend(
                 [

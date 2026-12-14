@@ -8,7 +8,7 @@ in every phase. The Action Gateway dispatches only specs from here.
 from __future__ import annotations
 
 from orion.capabilities.base import Capability
-from orion.capabilities.file_tools import FileDelete, FileWrite
+from orion.capabilities.file_tools import FileDelete, FileRead, FileWrite
 from orion.capabilities.git_tools import GitDiff, GitSnapshot
 from orion.capabilities.shell_tools import ShellExec
 from orion.capabilities.test_tools import TestRun
@@ -30,10 +30,10 @@ class CapabilityRegistry:
         self.refused: dict[str, str] = {}
 
     def register_if_allowed(self, capability: Capability) -> bool:
-        """Register when the ladder allows it; otherwise record why not."""
+        """Register when the ladder and phase allow it; otherwise record why not."""
         try:
             self.register(capability)
-        except SafetyPrerequisiteError as exc:
+        except (SafetyPrerequisiteError, RuntimeError) as exc:
             self.refused[capability.spec.id] = str(exc)
             return False
         return True
@@ -75,6 +75,7 @@ def default_registry(
 ) -> CapabilityRegistry:
     registry = CapabilityRegistry(satisfied_level)
     registry.register(WorkspaceInspect())
+    registry.register(FileRead())
     # Writes register only when the safety ladder allows them (backup + drill).
     # Shell/build-test needs L7, which this build does not satisfy yet.
     for capability in (FileWrite(), FileDelete(), GitSnapshot(), GitDiff(), ShellExec(), TestRun()):

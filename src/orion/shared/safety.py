@@ -27,6 +27,7 @@ class SafetyLevel(IntEnum):
 
 CAPABILITY_LEVELS: dict[str, SafetyLevel] = {
     "workspace.inspect": SafetyLevel.READ_ONLY_INSPECTION,
+    "file.read": SafetyLevel.READ_ONLY_INSPECTION,
     "file.write": SafetyLevel.FILE_GIT_WRITES,
     "file.delete": SafetyLevel.FILE_GIT_WRITES,
     "git.snapshot": SafetyLevel.FILE_GIT_WRITES,

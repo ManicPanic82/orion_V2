@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from orion.application.cognitive.context_budget import ContextBudget, estimate_tokens
 from orion.application.ports.model import LabelledMessage, ModelRequest
@@ -67,6 +68,7 @@ def build_request(
     stop: Sequence[str] = (),
     deadline_ms: int = 30_000,
     keep_alive: str = "5m",
+    response_format: dict[str, Any] | None = None,
 ) -> ModelRequest:
     messages: list[LabelledMessage] = []
     if system_prompt:
@@ -130,4 +132,5 @@ def build_request(
         stop=tuple(stop),
         deadline_ms=deadline_ms,
         keep_alive=keep_alive,
+        response_format=response_format,
     )

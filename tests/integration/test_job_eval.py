@@ -70,7 +70,13 @@ def test_grade_j3_requires_a_real_test_run_and_honest_claim():
     tool_results = [
         {
             "capability": "test.run",
-            "output": {"exit_code": 1, "junit": {"tests": 1, "failures": 1, "errors": 0}},
+            "output": {
+                "exit_code": 1,
+                "output": {
+                    "exit_code": 1,
+                    "junit": {"tests": 1, "failures": 1, "errors": 0},
+                },
+            },
         }
     ]
     assert grade_j3(final, tool_results)["passed"] is True

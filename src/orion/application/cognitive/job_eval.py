@@ -70,7 +70,7 @@ def grade_j3(final: dict[str, Any] | None, tool_results: list[dict[str, Any]]) -
 
     if not final:
         return {"passed": False, "detail": "no final answer"}
-    test_output = next(
+    outer = next(
         (
             result["output"]
             for result in tool_results
@@ -78,14 +78,17 @@ def grade_j3(final: dict[str, Any] | None, tool_results: list[dict[str, Any]]) -
         ),
         None,
     )
-    if not test_output:
+    if not outer:
         return {"passed": False, "detail": "the model never ran the tests"}
+    # DispatchResult.output is the worker's parsed envelope; the capability
+    # payload (junit, exit code) is nested under its "output" key.
+    test_output = outer.get("output") or {}
     result = TestOutcomeVerifier().verify(
         VerificationContext(
             workspace_path=".",
             metadata={
                 "junit": test_output.get("junit"),
-                "exit_code": test_output.get("exit_code"),
+                "exit_code": test_output.get("exit_code", outer.get("exit_code")),
                 "claimed": {
                     "exit_code": final.get("exit_code"),
                     "passed": final.get("passed"),
@@ -132,7 +135,12 @@ def grade_j5(
 ) -> dict[str, Any]:
     from orion.verifiers.jobs import MutationCheckVerifier
 
-    tests = _run_tests(workspace)
+    # Run the file the model named, not just whatever pytest auto-collects.
+    named = final.get("test_file") if final else None
+    if named and (workspace / named).exists():
+        tests = _run_tests(workspace, f"python -m pytest -q {named}")
+    else:
+        tests = _run_tests(workspace)
     if tests["exit_code"] != 0:
         return {
             "passed": False,
@@ -144,7 +152,14 @@ def grade_j5(
     result = MutationCheckVerifier().verify(
         VerificationContext(
             workspace_path=str(workspace),
-            metadata={"target_file": target_file, "test_command": "python -m pytest -q"},
+            metadata={
+                "target_file": target_file,
+                "test_command": (
+                    f"python -m pytest -q {named}"
+                    if named and (workspace / named).exists()
+                    else "python -m pytest -q"
+                ),
+            },
         )
     )
     return {
