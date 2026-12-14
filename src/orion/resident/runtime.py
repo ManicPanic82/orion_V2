@@ -35,7 +35,7 @@ from orion.application.ports.model import ModelProvider
 from orion.capabilities.registry import CapabilityRegistry, default_registry
 from orion.config import OrionConfig
 from orion.domain.action import ActionRecord
-from orion.domain.models import DomainEvent, Limits
+from orion.domain.models import Budgets, DomainEvent, Limits
 from orion.infrastructure.ipc.pipe import PIPE_ERROR, PipeClient
 from orion.infrastructure.os.windows.notify import (
     NOTIFY_DONE,
@@ -57,6 +57,7 @@ from orion.infrastructure.persistence.sqlite.uow import UnitOfWork
 from orion.infrastructure.workers.runner import ProcessWorker, WorkerResult
 from orion.resident.objective_runner import ObjectiveRunner
 from orion.resident.service import ResidentService
+from orion.resident.task_engine import StepSpec, TaskEngine
 from orion.shared.enums import SourceLabel
 from orion.shared.safety import SafetyLevel
 from orion.supervisor.stop_controller import StopController
@@ -148,6 +149,9 @@ class ResidentRuntime:
             runner=self._gateway_runner,
         )
         self.objective_runner = ObjectiveRunner(db_path, self.gateway, self.verifiers)
+        self.task_engine = TaskEngine(
+            db_path, self.gateway, self.verifiers, stop_check=self._dispatch_blocked
+        )
 
     def _compute_safety_level(self) -> SafetyLevel:
         """L4/L5: a verified backup + restore drill before any write is possible."""
@@ -750,6 +754,46 @@ class ResidentRuntime:
         except (ValueError, KeyError, RuntimeError) as exc:
             return {"op": "objective", "ok": False, "error": str(exc)}
         return {"op": "objective", "ok": True, **outcome.to_dict()}
+
+    def run_objective(
+        self,
+        intent_text: str,
+        workspace_path: str,
+        steps: list[dict[str, Any]] | None = None,
+        budgets: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Multi-step objective through the task engine (unattended)."""
+        try:
+            specs = (
+                [
+                    StepSpec(
+                        title=str(raw["title"]),
+                        capability_id=str(raw["capability_id"]),
+                        args=dict(raw.get("args") or {}),
+                        verifier_id=raw.get("verifier_id"),
+                        depends_on=tuple(int(i) for i in raw.get("depends_on", ())),
+                    )
+                    for raw in steps
+                ]
+                if steps
+                else [
+                    StepSpec(
+                        "Inspect workspace",
+                        "workspace.inspect",
+                        {"path": workspace_path},
+                        "file_list_counts",
+                    )
+                ]
+            )
+            report = self.task_engine.start(
+                intent_text,
+                workspace_path,
+                specs,
+                Budgets(**budgets) if budgets else None,
+            )
+        except (ValueError, KeyError, RuntimeError, TypeError) as exc:
+            return {"op": "objective_run", "ok": False, "error": str(exc)}
+        return {"op": "objective_run", "ok": True, **asdict(report)}
 
     def _job_event(
         self, job: ScheduledJobRecord, event_type: str, result: WorkerResult

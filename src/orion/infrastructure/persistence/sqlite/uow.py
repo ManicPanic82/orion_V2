@@ -70,8 +70,8 @@ class UnitOfWork:
             INSERT OR REPLACE INTO tasks
             (id, aggregate_type, aggregate_id, state, verifier_id, verifier_locked,
              depends_on, attempt, checkpoint, result, supersedes,
-             created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             created_at, updated_at, capability_id, args, title)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 task.id,
@@ -87,8 +87,36 @@ class UnitOfWork:
                 task.supersedes,
                 task.created_at,
                 task.updated_at,
+                task.capability_id,
+                _json(task.args),
+                task.title,
             ),
         )
+
+    _TASK_COLUMNS = """
+        id, aggregate_type, aggregate_id, state, verifier_id, verifier_locked,
+        depends_on, attempt, checkpoint, result, supersedes,
+        created_at, updated_at, capability_id, args, title
+    """
+
+    def read_task(self, task_id: str) -> Task | None:
+        row = (
+            self._require_conn()
+            .execute(f"SELECT {self._TASK_COLUMNS} FROM tasks WHERE id = ?", (task_id,))
+            .fetchone()
+        )
+        return _row_to_task(row) if row else None
+
+    def list_tasks_by_objective(self, objective_id: str) -> list[Task]:
+        rows = (
+            self._require_conn()
+            .execute(
+                f"SELECT {self._TASK_COLUMNS} FROM tasks WHERE aggregate_id = ? ORDER BY rowid",
+                (objective_id,),
+            )
+            .fetchall()
+        )
+        return [_row_to_task(row) for row in rows]
 
     def write_objective(self, objective: Objective) -> None:
         conn = self._require_conn()
@@ -109,6 +137,32 @@ class UnitOfWork:
                 objective.created_at,
                 objective.updated_at,
             ),
+        )
+
+    def read_objective(self, objective_id: str) -> Objective | None:
+        row = (
+            self._require_conn()
+            .execute(
+                """
+            SELECT id, intent_text, plan_ref, constraints, budgets,
+                   completion_criteria, created_at, updated_at
+            FROM objectives WHERE id = ?
+            """,
+                (objective_id,),
+            )
+            .fetchone()
+        )
+        if row is None:
+            return None
+        return Objective(
+            id=row[0],
+            intent_text=row[1],
+            plan_ref=row[2],
+            constraints=json.loads(row[3]) if row[3] else {},
+            budgets=json.loads(row[4]) if row[4] else {},
+            completion_criteria=json.loads(row[5]) if row[5] else [],
+            created_at=row[6],
+            updated_at=row[7],
         )
 
     def write_plan(self, plan: Plan) -> None:
@@ -293,6 +347,28 @@ def insert_event(conn: sqlite3_mod.Connection, ev: DomainEvent) -> int:
 
 def _json(obj: object) -> str:
     return json.dumps(obj, separators=(",", ":"), sort_keys=True)
+
+
+def _row_to_task(row: tuple[Any, ...]) -> Task:
+    from orion.shared.enums import TaskState
+
+    return Task(
+        id=row[0],
+        objective_id=row[2],
+        title=row[15] or "",
+        state=TaskState(row[3]),
+        verifier_id=row[4],
+        verifier_locked=bool(row[5]),
+        depends_on=json.loads(row[6]) if row[6] else [],
+        attempt=int(row[7]),
+        checkpoint=json.loads(row[8]) if row[8] else None,
+        result=json.loads(row[9]) if row[9] else None,
+        supersedes=row[10],
+        created_at=row[11],
+        updated_at=row[12],
+        capability_id=row[13] or "",
+        args=json.loads(row[14]) if row[14] else {},
+    )
 
 
 def _row_to_action(row: tuple[Any, ...]) -> ActionRecord:

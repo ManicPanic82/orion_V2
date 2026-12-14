@@ -34,11 +34,17 @@ class FileListCountsVerifier:
 
         root = Path(ctx.workspace_path)
         expected = ctx.metadata.get("expected_files", [])
+        # The report was produced under the step's max_depth; verify at the
+        # same depth so a bounded inspection is not compared against the full tree.
+        max_depth = ctx.metadata.get("max_depth")
         actual: list[str] = []
         if root.exists():
             for p in root.rglob("*"):
+                rel = p.relative_to(root)
+                if max_depth is not None and len(rel.parts) > int(max_depth):
+                    continue
                 if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts:
-                    actual.append(str(p.relative_to(root)))
+                    actual.append(str(rel))
             actual.sort()
 
         files_ok = sorted(expected) == actual

@@ -9,6 +9,8 @@ Migration 005: scheduled_jobs (durable scheduler queue).
 Migration 006: action_records.job_id (link an action to its scheduled job).
 Migration 007: conversations + messages (persistent chat history).
 Migration 008: restore_drills (safety ladder L5 evidence before first write).
+Migration 009: tasks.capability_id + tasks.args (task engine steps).
+Migration 010: tasks.title (user-visible step name survives restart).
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -226,6 +228,20 @@ _MIGRATIONS: list[tuple[int, str]] = [
             detail TEXT,
             recorded_at TEXT NOT NULL
         );
+        """,
+    ),
+    (
+        9,
+        """
+        ALTER TABLE tasks ADD COLUMN capability_id TEXT;
+        ALTER TABLE tasks ADD COLUMN args TEXT;
+        CREATE INDEX IF NOT EXISTS idx_tasks_objective_state ON tasks(aggregate_id, state);
+        """,
+    ),
+    (
+        10,
+        """
+        ALTER TABLE tasks ADD COLUMN title TEXT;
         """,
     ),
 ]

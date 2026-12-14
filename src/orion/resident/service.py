@@ -68,6 +68,14 @@ class ResidentControl(Protocol):
 
     def start_objective(self, intent_text: str, workspace_path: str) -> dict[str, Any]: ...
 
+    def run_objective(
+        self,
+        intent_text: str,
+        workspace_path: str,
+        steps: list[dict[str, Any]] | None = None,
+        budgets: dict[str, Any] | None = None,
+    ) -> dict[str, Any]: ...
+
 
 class ResidentService:
     """Serves one client at a time over the resident pipe."""
@@ -172,6 +180,15 @@ class ResidentService:
         if op == "objective_start":
             return self.control.start_objective(
                 str(message.get("intent", "")), str(message.get("workspace", ""))
+            )
+        if op == "objective_run":
+            raw_steps = message.get("steps")
+            raw_budgets = message.get("budgets")
+            return self.control.run_objective(
+                str(message.get("intent", "")),
+                str(message.get("workspace", "")),
+                list(raw_steps) if isinstance(raw_steps, list) else None,
+                dict(raw_budgets) if isinstance(raw_budgets, dict) else None,
             )
         return {"op": "error", "code": "unknown_op", "detail": str(op)}
 

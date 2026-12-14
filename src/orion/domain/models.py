@@ -62,6 +62,8 @@ class Task:
     checkpoint: dict[str, Any] | None = None
     result: dict[str, Any] | None = None
     supersedes: str | None = None  # retry → old task id
+    capability_id: str = ""  # the capability this step dispatches
+    args: dict[str, Any] = field(default_factory=dict)
     created_at: str = ""
     updated_at: str = ""
 

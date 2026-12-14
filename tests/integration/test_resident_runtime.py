@@ -475,3 +475,34 @@ def test_supervisor_stop_acks_cooperatively(
     assert outcome["terminated"] is False
     assert outcome["within_2s"] is True
     assert runtime.stop.is_stopped()
+
+
+def test_objective_run_op_multi_step(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    workspace = Path(__file__).resolve().parents[2] / "src" / "orion"
+    response = _request(
+        pipe_name,
+        {
+            "op": "objective_run",
+            "intent": "Inspect twice",
+            "workspace": str(workspace),
+            "steps": [
+                {
+                    "title": "inspect",
+                    "capability_id": "workspace.inspect",
+                    "args": {"path": str(workspace), "max_depth": 32},
+                    "verifier_id": "file_list_counts",
+                },
+                {
+                    "title": "inspect again",
+                    "capability_id": "workspace.inspect",
+                    "args": {"path": str(workspace), "max_depth": 32},
+                    "verifier_id": "file_list_counts",
+                    "depends_on": [0],
+                },
+            ],
+        },
+    )
+    assert response["ok"] is True, response
+    assert response["outcome"] == "verified"
+    assert response["steps_run"] == 2
