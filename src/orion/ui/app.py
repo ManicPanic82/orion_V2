@@ -24,10 +24,9 @@ from PySide6.QtWidgets import (
 )
 
 from orion.config import load_config, resident_pipe_name
+from orion.ui.activity import ActivityPage
 from orion.ui.chat import ChatPage
 from orion.ui.resident_client import ResidentMonitor, ResidentState, send_op
-
-MAX_ACTIVITY_ROWS = 200
 
 
 def build_tray_menu(window: MainWindow) -> QMenu:
@@ -99,23 +98,13 @@ class MainWindow(QMainWindow):
         # Stacked pages
         self._stack = QStackedWidget()
         self._chat = ChatPage(resident_pipe_name())
-
-        activity_page = QWidget(self)
-        activity_layout = QVBoxLayout(activity_page)
-        activity_layout.addWidget(
-            QLabel(
-                "When Orion works on something, you'll see it here — with "
-                "what it checked and what changed."
-            )
-        )
-        self._activity_list = QListWidget()
-        activity_layout.addWidget(self._activity_list, 1)
+        self._activity = ActivityPage(resident_pipe_name())
 
         self._settings_label = QLabel("Settings")
         self._settings_label.setWordWrap(True)
 
         self._stack.addWidget(self._chat)
-        self._stack.addWidget(activity_page)
+        self._stack.addWidget(self._activity)
         self._stack.addWidget(self._settings_label)
 
         rail.currentRowChanged.connect(self._stack.setCurrentIndex)
@@ -168,12 +157,7 @@ class MainWindow(QMainWindow):
             f"Resident: connected · {mode} · pid {status.get('pid')} · "
             f"SQLite {status.get('sqlite_version')} · uptime {status.get('uptime_s')}s"
         )
-        for event in state.events:
-            self._activity_list.addItem(
-                f"{event.get('event_type')} · {event.get('created_at', '')}"
-            )
-        while self._activity_list.count() > MAX_ACTIVITY_ROWS:
-            self._activity_list.takeItem(0)
+        self._activity.append_events(state.events)
 
 
 class Application:

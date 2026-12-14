@@ -60,20 +60,21 @@ def test_window_renders_disconnected_and_connected(app) -> None:
 
         window.apply_state(_connected_state())
         assert "connected" in window._resident_status.text()
-        assert window._activity_list.count() == 1
+        assert window._activity._events.count() == 1
     finally:
         window.close()
         app.processEvents()
 
 
 def test_activity_list_is_bounded(app) -> None:
-    from orion.ui.app import MAX_ACTIVITY_ROWS, MainWindow
+    from orion.ui.activity import MAX_ACTIVITY_ROWS
+    from orion.ui.app import MainWindow
 
     window = MainWindow()
     try:
         for seq in range(1, MAX_ACTIVITY_ROWS + 11):
             window.apply_state(_connected_state(seq))
-        assert window._activity_list.count() == MAX_ACTIVITY_ROWS
+        assert window._activity._events.count() == MAX_ACTIVITY_ROWS
     finally:
         window.close()
         app.processEvents()
@@ -176,6 +177,54 @@ def test_chat_page_streams_chunks_offscreen(app, monkeypatch) -> None:
         assert "Hello world" in page._transcript.toPlainText()
         assert page._client is None
         assert page._send.isEnabled()
+    finally:
+        page.deleteLater()
+        app.processEvents()
+
+
+def test_activity_detail_shows_and_adds_project_notes(app, monkeypatch) -> None:
+    from orion.ui import activity as activity_module
+
+    calls: list[dict] = []
+
+    def fake_send_op(op, pipe_name=None, timeout_s=2.0, **fields):
+        calls.append({"op": op, **fields})
+        if op == "notes_list":
+            return {
+                "op": "notes",
+                "ok": True,
+                "notes": [
+                    {
+                        "id": "n1",
+                        "aggregate_id": "obj_1",
+                        "content": "existing note",
+                        "author": "user",
+                        "created_at": "t",
+                        "updated_at": "t",
+                    }
+                ],
+            }
+        return {"op": "note", "ok": True, "note": {"id": "n2", "content": fields.get("content")}}
+
+    monkeypatch.setattr(activity_module, "send_op", fake_send_op)
+    page = activity_module.ActivityPage("orion-test-pipe")
+    try:
+        page.append_events(
+            [
+                {
+                    "seq": 1,
+                    "event_type": "ObjectiveCreated",
+                    "aggregate_id": "obj_1",
+                    "created_at": "t",
+                    "payload": {"intent": "demo"},
+                }
+            ]
+        )
+        page._events.setCurrentRow(0)  # triggers the detail + notes refresh
+        assert "existing note" in page._notes.toPlainText()
+        page._note_input.setText("my note")
+        page.add_note()
+        assert {"op": "notes_add", "objective_id": "obj_1", "content": "my note"} in calls
     finally:
         page.deleteLater()
         app.processEvents()

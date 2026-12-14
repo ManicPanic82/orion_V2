@@ -12,4 +12,4 @@ PROTOCOL_VERSION = 1
 
 # The product phase this build implements. RULE-A/B gates read it through
 # orion.shared.phase_features; bump it with each completed phase.
-CURRENT_PHASE = 3
+CURRENT_PHASE = 4

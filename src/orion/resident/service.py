@@ -48,6 +48,10 @@ class ResidentControl(Protocol):
 
     def events_since(self, seq: int, limit: int) -> dict[str, Any]: ...
 
+    def notes_list(self, aggregate_id: str) -> dict[str, Any]: ...
+
+    def notes_add(self, content: str, aggregate_id: str | None = None) -> dict[str, Any]: ...
+
     def notify(
         self,
         kind: str,
@@ -180,6 +184,14 @@ class ResidentService:
         if op == "objective_start":
             return self.control.start_objective(
                 str(message.get("intent", "")), str(message.get("workspace", ""))
+            )
+        if op == "notes_list":
+            return self.control.notes_list(str(message.get("objective_id", "")))
+        if op == "notes_add":
+            aggregate = message.get("objective_id")
+            return self.control.notes_add(
+                str(message.get("content", "")),
+                str(aggregate) if aggregate is not None else None,
             )
         if op == "objective_run":
             raw_steps = message.get("steps")

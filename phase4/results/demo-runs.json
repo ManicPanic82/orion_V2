@@ -1,6 +1,6 @@
 {
   "suite": "orion.phase4.demo",
-  "recorded_at": "2026-12-14T18:50:44.477328+00:00",
+  "recorded_at": "2026-12-14T18:58:10.016189+00:00",
   "runs": 10,
   "passed": 10,
   "failed": 0,
@@ -9,70 +9,6 @@
   "results": [
     {
       "run": 0,
-      "passed": true,
-      "checks": {
-        "1_connect": {
-          "sqlite_version": "3.45.1",
-          "schema_version": 10,
-          "safety_level": 6,
-          "ok": true
-        },
-        "2_intent": {
-          "intent": "Inspect the workspace and write a report",
-          "steps": [
-            "Write the report",
-            "Inspect the workspace"
-          ]
-        },
-        "3_to_6_objective": {
-          "ok": true,
-          "outcome": "verified",
-          "steps_run": 2,
-          "retries": 0
-        },
-        "4_activity": {
-          "statuses": [
-            "intended",
-            "dispatched",
-            "succeeded"
-          ],
-          "brief_posted": true,
-          "verified": true
-        },
-        "5_write": {
-          "content_written": true,
-          "snapshot_id": true
-        },
-        "6_undo": {
-          "undone": true,
-          "restored_original": true
-        },
-        "7_reconnect": {
-          "seconds": 0.0,
-          "under_2s": true,
-          "missed_events": 0
-        },
-        "8_crash_reconcile": [
-          {
-            "case": "landed",
-            "reconcile_method": "reobserve",
-            "status": "succeeded"
-          },
-          {
-            "case": "not_landed",
-            "reconcile_method": "indeterminate",
-            "status": "failed"
-          }
-        ],
-        "9_integrity": {
-          "integrity": "ok",
-          "checkpoint_busy": 0
-        }
-      },
-      "recorded_at": "2026-12-14T18:50:19.866170+00:00"
-    },
-    {
-      "run": 1,
       "passed": true,
       "checks": {
         "1_connect": {
@@ -133,7 +69,71 @@
           "checkpoint_busy": 0
         }
       },
-      "recorded_at": "2026-12-14T18:50:22.635283+00:00"
+      "recorded_at": "2026-12-14T18:57:47.545206+00:00"
+    },
+    {
+      "run": 1,
+      "passed": true,
+      "checks": {
+        "1_connect": {
+          "sqlite_version": "3.45.1",
+          "schema_version": 10,
+          "safety_level": 6,
+          "ok": true
+        },
+        "2_intent": {
+          "intent": "Inspect the workspace and write a report",
+          "steps": [
+            "Write the report",
+            "Inspect the workspace"
+          ]
+        },
+        "3_to_6_objective": {
+          "ok": true,
+          "outcome": "verified",
+          "steps_run": 2,
+          "retries": 0
+        },
+        "4_activity": {
+          "statuses": [
+            "intended",
+            "dispatched",
+            "succeeded"
+          ],
+          "brief_posted": true,
+          "verified": true
+        },
+        "5_write": {
+          "content_written": true,
+          "snapshot_id": true
+        },
+        "6_undo": {
+          "undone": true,
+          "restored_original": true
+        },
+        "7_reconnect": {
+          "seconds": 0.0,
+          "under_2s": true,
+          "missed_events": 0
+        },
+        "8_crash_reconcile": [
+          {
+            "case": "landed",
+            "reconcile_method": "reobserve",
+            "status": "succeeded"
+          },
+          {
+            "case": "not_landed",
+            "reconcile_method": "indeterminate",
+            "status": "failed"
+          }
+        ],
+        "9_integrity": {
+          "integrity": "ok",
+          "checkpoint_busy": 0
+        }
+      },
+      "recorded_at": "2026-12-14T18:57:50.090148+00:00"
     },
     {
       "run": 2,
@@ -197,7 +197,7 @@
           "checkpoint_busy": 0
         }
       },
-      "recorded_at": "2026-12-14T18:50:25.332282+00:00"
+      "recorded_at": "2026-12-14T18:57:52.385528+00:00"
     },
     {
       "run": 3,
@@ -240,7 +240,7 @@
           "restored_original": true
         },
         "7_reconnect": {
-          "seconds": 0.0,
+          "seconds": 0.015,
           "under_2s": true,
           "missed_events": 0
         },
@@ -261,7 +261,7 @@
           "checkpoint_busy": 0
         }
       },
-      "recorded_at": "2026-12-14T18:50:27.770414+00:00"
+      "recorded_at": "2026-12-14T18:57:54.871132+00:00"
     },
     {
       "run": 4,
@@ -325,7 +325,7 @@
           "checkpoint_busy": 0
         }
       },
-      "recorded_at": "2026-12-14T18:50:31.006720+00:00"
+      "recorded_at": "2026-12-14T18:57:57.711240+00:00"
     },
     {
       "run": 5,
@@ -389,74 +389,10 @@
           "checkpoint_busy": 0
         }
       },
-      "recorded_at": "2026-12-14T18:50:33.449081+00:00"
+      "recorded_at": "2026-12-14T18:58:00.236462+00:00"
     },
     {
       "run": 6,
-      "passed": true,
-      "checks": {
-        "1_connect": {
-          "sqlite_version": "3.45.1",
-          "schema_version": 10,
-          "safety_level": 6,
-          "ok": true
-        },
-        "2_intent": {
-          "intent": "Inspect the workspace and write a report",
-          "steps": [
-            "Write the report",
-            "Inspect the workspace"
-          ]
-        },
-        "3_to_6_objective": {
-          "ok": true,
-          "outcome": "verified",
-          "steps_run": 2,
-          "retries": 0
-        },
-        "4_activity": {
-          "statuses": [
-            "intended",
-            "dispatched",
-            "succeeded"
-          ],
-          "brief_posted": true,
-          "verified": true
-        },
-        "5_write": {
-          "content_written": true,
-          "snapshot_id": true
-        },
-        "6_undo": {
-          "undone": true,
-          "restored_original": true
-        },
-        "7_reconnect": {
-          "seconds": 0.015,
-          "under_2s": true,
-          "missed_events": 0
-        },
-        "8_crash_reconcile": [
-          {
-            "case": "landed",
-            "reconcile_method": "reobserve",
-            "status": "succeeded"
-          },
-          {
-            "case": "not_landed",
-            "reconcile_method": "indeterminate",
-            "status": "failed"
-          }
-        ],
-        "9_integrity": {
-          "integrity": "ok",
-          "checkpoint_busy": 0
-        }
-      },
-      "recorded_at": "2026-12-14T18:50:36.893893+00:00"
-    },
-    {
-      "run": 7,
       "passed": true,
       "checks": {
         "1_connect": {
@@ -517,7 +453,71 @@
           "checkpoint_busy": 0
         }
       },
-      "recorded_at": "2026-12-14T18:50:39.378937+00:00"
+      "recorded_at": "2026-12-14T18:58:02.730592+00:00"
+    },
+    {
+      "run": 7,
+      "passed": true,
+      "checks": {
+        "1_connect": {
+          "sqlite_version": "3.45.1",
+          "schema_version": 10,
+          "safety_level": 6,
+          "ok": true
+        },
+        "2_intent": {
+          "intent": "Inspect the workspace and write a report",
+          "steps": [
+            "Write the report",
+            "Inspect the workspace"
+          ]
+        },
+        "3_to_6_objective": {
+          "ok": true,
+          "outcome": "verified",
+          "steps_run": 2,
+          "retries": 0
+        },
+        "4_activity": {
+          "statuses": [
+            "intended",
+            "dispatched",
+            "succeeded"
+          ],
+          "brief_posted": true,
+          "verified": true
+        },
+        "5_write": {
+          "content_written": true,
+          "snapshot_id": true
+        },
+        "6_undo": {
+          "undone": true,
+          "restored_original": true
+        },
+        "7_reconnect": {
+          "seconds": 0.016,
+          "under_2s": true,
+          "missed_events": 0
+        },
+        "8_crash_reconcile": [
+          {
+            "case": "landed",
+            "reconcile_method": "reobserve",
+            "status": "succeeded"
+          },
+          {
+            "case": "not_landed",
+            "reconcile_method": "indeterminate",
+            "status": "failed"
+          }
+        ],
+        "9_integrity": {
+          "integrity": "ok",
+          "checkpoint_busy": 0
+        }
+      },
+      "recorded_at": "2026-12-14T18:58:05.243154+00:00"
     },
     {
       "run": 8,
@@ -581,7 +581,7 @@
           "checkpoint_busy": 0
         }
       },
-      "recorded_at": "2026-12-14T18:50:41.877190+00:00"
+      "recorded_at": "2026-12-14T18:58:07.736621+00:00"
     },
     {
       "run": 9,
@@ -624,7 +624,7 @@
           "restored_original": true
         },
         "7_reconnect": {
-          "seconds": 0.0,
+          "seconds": 0.016,
           "under_2s": true,
           "missed_events": 0
         },
@@ -645,7 +645,7 @@
           "checkpoint_busy": 0
         }
       },
-      "recorded_at": "2026-12-14T18:50:44.477328+00:00"
+      "recorded_at": "2026-12-14T18:58:10.016189+00:00"
     }
   ]
 }

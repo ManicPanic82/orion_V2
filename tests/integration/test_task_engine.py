@@ -80,6 +80,9 @@ def test_verified_multi_step_with_dependency(
     dependent = next(t for t in tasks if "second" in t.title)
     first_task = next(t for t in tasks if "first" in t.title)
     assert dependent.depends_on == [first_task.id]
+    # Verifier lock: a task that ran keeps its bound verifier, locked.
+    assert all(t.verifier_locked for t in tasks if t.verifier_id)
+    assert {t.verifier_id for t in tasks} == {"file_list_counts"}
 
 
 def test_multi_step_write_then_inspect(

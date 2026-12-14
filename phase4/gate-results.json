@@ -1,0 +1,74 @@
+{
+  "suite": "orion.phase4.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-14",
+  "overall": "PASSED",
+  "note": "Phase 4 (Task engine + writes). Every row cites executed tests or a recorded artifact. The §14 demo ran 10 consecutive times and passed 10/10.",
+  "criteria": [
+    {
+      "id": "multi_step_objective_unattended_ui_closed",
+      "requirement": "Multi-step objective runs unattended with the UI closed",
+      "status": "PASSED",
+      "evidence": "TaskEngine runs inside the resident process (separate from the UI): dependency-ordered steps, persisted transitions, checkpoints before each dispatch, retries as new tasks, budget enforcement (tests/integration/test_task_engine.py, 10 cases). The resident exposes objective_run over the pipe (test_objective_run_op_multi_step). In the demo the crash/recovery/reconcile stage runs with no client connected (scripts/phase4_demo.py)."
+    },
+    {
+      "id": "restart_recovers_reconciles",
+      "requirement": "Restart recovers/reconciles",
+      "status": "PASSED",
+      "evidence": "Engine resume test: a task persisted RUNNING mid-flight is recovered to READY and completed; a superseded dependency is remapped (test_resume_recovers_running_task_and_completes, test_resume_remaps_dependency_after_retry). Runtime startup marks DISPATCHED actions UNKNOWN (recover_actions) and the §14 demo reconciles them via the gateway inspector: delete landed -> succeeded (reobserve), not landed -> indeterminate/failed."
+    },
+    {
+      "id": "five_outcomes",
+      "requirement": "verified / unverified / partial / failed / blocked demonstrated",
+      "status": "PASSED",
+      "evidence": "test_task_engine.py: test_verified_multi_step_with_dependency, test_unverified_outcome (model-reviewed can never complete), test_partial_outcome, test_failed_outcome, test_blocked_outcome (missing verifier => blocked, not passed)."
+    },
+    {
+      "id": "budgets_stop_looping_plan",
+      "requirement": "Budgets stop a looping plan",
+      "status": "PASSED",
+      "evidence": "test_budget_max_steps_stops_a_looping_plan (max_steps=4 with 100 allowed retries stops at 4 steps, budget_exceeded=max_steps) and test_retry_budget_exhausts_without_max_steps (2 retries then failed)."
+    },
+    {
+      "id": "restore_from_unreachable_backup_before_first_write",
+      "requirement": "Restore from unreachable backup tested before first real write",
+      "status": "PASSED",
+      "evidence": "Structural, not just a test: the safety ladder refuses to register file/Git write capabilities unless a backup is configured AND a restore drill passed (tests/unit/test_safety_ladder.py; test_no_write_without_restore_drill asserts file.write is not even registered and dispatch raises). The drill restores from a copy in a separate directory (backup.py drill) and verifies integrity, schema and row counts; results persist in restore_drills (tests/integration/test_backup_drill.py, 6 cases)."
+    },
+    {
+      "id": "demo_9_of_10",
+      "requirement": "§14 demo >= 9/10 with honest failures",
+      "status": "PASSED",
+      "evidence": "phase4/results/demo-runs.json: 10 runs, 10 passed, 0 failed. Each run covers connect/SQLite check, interpreted + schema-validated plan, persisted Objective/JobBrief/Tasks/verifiers, gateway intended/dispatched/succeeded visible, file.write with snapshot + atomic rename, host verifier, Undo restoring the pre-image, close/reopen resync < 2 s, hard kill mid-write with UNKNOWN recovery reconciled both ways, WAL checkpoint + integrity_check."
+    },
+    {
+      "id": "unit_transitions_verifier_lock_budgets",
+      "requirement": "Unit: exhaustive transitions, verifier lock, budgets",
+      "status": "PASSED",
+      "evidence": "tests/unit/domain/test_task_machine.py (transition table); the engine test asserts every bound verifier is locked after running and unchanged; budget tests above."
+    },
+    {
+      "id": "integration_atomic_rename_undo_git",
+      "requirement": "Integration: atomic rename, undo, Git state incl. uncommitted",
+      "status": "PASSED",
+      "evidence": "tests/integration/test_file_capabilities.py (write via gateway, temp+rename, undo restore/remove/refusal, delete+undo); tests/integration/test_git_capabilities.py (clean/dirty/staged/untracked/diff/subdir/non-repo)."
+    },
+    {
+      "id": "resilience_kill_mid_write_reconcile_backup",
+      "requirement": "Resilience: kill mid-write, reconcile unknowns, backup restore",
+      "status": "PASSED",
+      "evidence": "tests/resilience/test_kill_at_each_step.py (4 injection points, WAL integrity) plus the §14 demo crash stage; tests/integration/test_backup_drill.py."
+    },
+    {
+      "id": "project_notes_activity_detail_no_memory_nav",
+      "requirement": "Project notes in Activity detail (no Memory nav)",
+      "status": "PASSED",
+      "evidence": "ActivityPage shows an event's payload, its project notes and an Add-note control (tests/ui_smoke/test_ui_smoke.py::test_activity_detail_shows_and_adds_project_notes); notes persist per aggregate (tests/integration/test_project_notes.py) and are served by the resident over the pipe (test_notes_ops). Nav remains Chat/Activity/Settings - no Memory item."
+    }
+  ],
+  "environment": {
+    "host": "Windows 10 Pro 19045, GTX 1660 6 GB (compute), GTX 980 (display-only)",
+    "sqlite": "host 3.45.1 (fail closed) / packaged 3.55.0",
+    "tests": "windows-latest CI + local"
+  }
+}

@@ -370,7 +370,7 @@ def main() -> int:
     print(json.dumps({k: summary[k] for k in ("runs", "passed", "failed", "overall")}, indent=2))
     for result in results:
         if not result["passed"]:
-            failed_checks = {k: v for k, v in result["checks"].items()}
+            failed_checks = dict(result["checks"])
             print(f"FAILED run {result['run']}: {json.dumps(failed_checks, indent=2)[:3000]}")
     return 0 if summary["overall"] == "PASSED" else 1
 

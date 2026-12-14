@@ -48,6 +48,7 @@ from orion.infrastructure.persistence.sqlite.backup import ensure_restore_drill
 from orion.infrastructure.persistence.sqlite.conversations import ConversationStore
 from orion.infrastructure.persistence.sqlite.event_journal import EventJournal, append_event
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
+from orion.infrastructure.persistence.sqlite.project_notes import ProjectNoteStore
 from orion.infrastructure.persistence.sqlite.scheduled_jobs import (
     ScheduledJobRecord,
     SqliteScheduler,
@@ -116,6 +117,7 @@ class ResidentRuntime:
         self.scheduler = SqliteScheduler(db_path)
         self.journal = EventJournal(db_path)
         self.conversations = ConversationStore(db_path)
+        self.project_notes = ProjectNoteStore(db_path)
         self.stop = StopController(stop_state_path)
         self.loop = asyncio.new_event_loop()
         self._lock = threading.Lock()
@@ -292,6 +294,16 @@ class ResidentRuntime:
                 {"role": m.role, "content": m.content, "created_at": m.created_at} for m in messages
             ],
         }
+
+    def notes_list(self, aggregate_id: str) -> dict[str, Any]:
+        notes = self.project_notes.list_for(aggregate_id)
+        return {"op": "notes", "ok": True, "notes": [asdict(note) for note in notes]}
+
+    def notes_add(self, content: str, aggregate_id: str | None = None) -> dict[str, Any]:
+        if not content.strip():
+            return {"op": "note", "ok": False, "error": "empty note"}
+        note = self.project_notes.add(content, aggregate_id)
+        return {"op": "note", "ok": True, "note": asdict(note)}
 
     def events_since(self, seq: int, limit: int) -> dict[str, Any]:
         return {

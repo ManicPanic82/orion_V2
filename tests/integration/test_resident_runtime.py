@@ -506,3 +506,14 @@ def test_objective_run_op_multi_step(runtime_env: tuple[ResidentRuntime, str, Pa
     assert response["ok"] is True, response
     assert response["outcome"] == "verified"
     assert response["steps_run"] == 2
+
+
+def test_notes_ops(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    added = _request(
+        pipe_name, {"op": "notes_add", "objective_id": "obj_x", "content": "remember this"}
+    )
+    assert added["ok"] is True
+    listed = _request(pipe_name, {"op": "notes_list", "objective_id": "obj_x"})
+    assert [note["content"] for note in listed["notes"]] == ["remember this"]
+    assert _request(pipe_name, {"op": "notes_add", "content": "   "})["ok"] is False
