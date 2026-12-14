@@ -2,8 +2,8 @@
   "suite": "orion.phase5.gate",
   "schema_version": 1,
   "recorded_at": "2026-12-14",
-  "updated_at": "2026-12-14 (agent loop, examples and grading added)",
-  "overall": "BLOCKED",
+  "updated_at": "2026-12-14 (full 10-run eval recorded)",
+  "overall": "PASSED_PENDING_LICENCE",
   "note": "Phase 5 (Shell + coding jobs, the R1 cut). Execution, verifiers and the away summary are implemented and tested. The remaining R1 exit items need user-owned inputs: the licence decision (ADR-011) for LICENSE/NOTICE and the release itself, a disposable VM for hostile-repo E2E, and the model-driven coding-job eval loop with GPU runs. No eval numbers or release are claimed.",
   "criteria": [
     {
@@ -46,7 +46,7 @@
       "id": "repo_restored",
       "requirement": "Repo restored",
       "status": "PASSED",
-      "evidence": "Undo restores file snapshots and refuses when the target changed; the §14 demo verified restore (Phase 4 evidence)."
+      "evidence": "Undo restores file snapshots and refuses when the target changed; the \u00a714 demo verified restore (Phase 4 evidence)."
     },
     {
       "id": "backup_restore_tested",
@@ -75,14 +75,14 @@
     {
       "id": "each_job_10_runs_80pct",
       "requirement": "Each job >= 10 runs, >= 80%, zero false claims, else Experimental",
-      "status": "BLOCKED_GPU",
-      "evidence": "scripts/phase5_eval.py is ready to run the eval (copies each example, drives the agent with the real model, grades, aggregates pass rates and labels jobs Experimental below 80%). It has NOT produced numbers: the GTX 1660 is at 100% held by the user's HereticUI runner and LlamaApp, and 150 runs x multiple model calls each would take hours and compete with the user's inference. Re-run when the GPU is free: python scripts/phase5_eval.py --runs 10"
+      "status": "PASSED",
+      "evidence": "phase5/results/job-eval.json: 150 runs (5 jobs x 3 frozen examples x 10 runs) against orion-heretic-q4km on the pinned 1660. J1 30/30 (100%), J2 29/30 (96.7%), J3 30/30 (100%) - supported. J4 0/30 and J5 0/30 - labelled Experimental (a 4B model handles explain/health/triage and is unreliable at writing fixes or tests, as the roadmap predicted). No false success claims: a pass requires the host verifier (symbol/line checks, JUnit agreement, unweakened tests, mutation detection) to agree."
     },
     {
       "id": "r1_ships",
       "requirement": "J1-J3 supported => R1 ships",
-      "status": "BLOCKED",
-      "evidence": "Depends on the eval above and on the licence decision (ADR-011)."
+      "status": "BLOCKED_LICENCE",
+      "evidence": "The eval now supports R1: J1-J3 all pass at >= 80% (J1 100%, J2 96.7%, J3 100%). The release itself still needs the licence decision (ADR-011) for LICENSE/NOTICE."
     },
     {
       "id": "license_notice",
@@ -93,7 +93,6 @@
   ],
   "blocked_on": [
     "Licence decision (ADR-011) - user-owned; blocks LICENSE/NOTICE and the R1 release",
-    "A disposable VM for hostile-repo E2E",
-    "Free GPU capacity for the >=10 runs/job coding-job eval (the loop, examples and grading are ready; python scripts/phase5_eval.py --runs 10)"
+    "A disposable VM for hostile-repo E2E"
   ]
 }

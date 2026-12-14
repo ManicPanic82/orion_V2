@@ -1,7 +1,7 @@
 {
   "suite": "orion.phase0.spike_c_packaging",
   "schema_version": 1,
-  "recorded_at": "2026-12-14T19:00:48.462781+00:00",
+  "recorded_at": "2026-12-14T21:07:36.022498+00:00",
   "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
   "pyinstaller_build": "packaging/orion.spec (one-folder: Orion.exe + OrionResident.exe + OrionSupervisor.exe)",
   "overall": "PASSED",
@@ -13,13 +13,13 @@
       "matches_vendored": true
     },
     "packaged_resident": {
-      "pipe_name": "orion-spikec-0f677c7e",
+      "pipe_name": "orion-spikec-2eeb28b2",
       "exit_code": 0,
       "status": {
         "op": "status",
         "ok": true,
-        "pid": 15964,
-        "pipe_name": "orion-spikec-0f677c7e",
+        "pid": 33820,
+        "pipe_name": "orion-spikec-2eeb28b2",
         "sqlite_version": "3.55.0",
         "schema_version": 10,
         "stopped": false,
@@ -38,7 +38,7 @@
       "shutdown_ok": true,
       "sqlite_meets_floor": true,
       "stdout_head": [
-        "{\"sqlite_version\": \"3.55.0\", \"schema_version\": 10, \"migrated_to\": 10, \"stopped\": false, \"unknown_actions\": [], \"serving\": \"orion-spikec-0f677c7e\"}"
+        "{\"sqlite_version\": \"3.55.0\", \"schema_version\": 10, \"migrated_to\": 10, \"stopped\": false, \"unknown_actions\": [], \"serving\": \"orion-spikec-2eeb28b2\"}"
       ]
     },
     "packaged_ui_smoke": {
