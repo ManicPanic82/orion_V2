@@ -70,6 +70,9 @@ class LoggingSection(_Section):
 
 class BackupSection(_Section):
     enabled: bool = True
+    # Off-volume / off-machine directory for backups. Writes stay disabled
+    # (safety ladder L4/L5) until this is set and a restore drill passed.
+    directory: str | None = None
     daily: int = Field(default=7, ge=0)
     weekly: int = Field(default=4, ge=0)
     monthly: int = Field(default=12, ge=0)

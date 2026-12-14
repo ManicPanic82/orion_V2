@@ -8,20 +8,43 @@ in every phase. The Action Gateway dispatches only specs from here.
 from __future__ import annotations
 
 from orion.capabilities.base import Capability
+from orion.capabilities.file_tools import FileDelete, FileWrite
 from orion.capabilities.workspace_inspect import WorkspaceInspect
 from orion.domain.models import CapabilitySpec, select_capabilities
 from orion.shared.enums import Effect
 from orion.shared.phase_features import assert_capability_allowed
+from orion.shared.safety import SafetyLevel, level_for
+
+
+class SafetyPrerequisiteError(RuntimeError):
+    """A capability's safety-ladder prerequisite has not been met."""
 
 
 class CapabilityRegistry:
-    def __init__(self) -> None:
+    def __init__(self, satisfied_level: SafetyLevel = SafetyLevel.STOP_SECURED_PIPE) -> None:
+        self.satisfied_level = satisfied_level
         self._capabilities: dict[str, Capability] = {}
+        self.refused: dict[str, str] = {}
+
+    def register_if_allowed(self, capability: Capability) -> bool:
+        """Register when the ladder allows it; otherwise record why not."""
+        try:
+            self.register(capability)
+        except SafetyPrerequisiteError as exc:
+            self.refused[capability.spec.id] = str(exc)
+            return False
+        return True
 
     def register(self, capability: Capability) -> None:
         spec = capability.spec
         if spec.id in self._capabilities:
             raise ValueError(f"Duplicate capability id: {spec.id}")
+        required = level_for(spec.id)
+        if required > self.satisfied_level:
+            raise SafetyPrerequisiteError(
+                f"Safety prerequisite not met for {spec.id}: requires L{int(required)}, "
+                f"satisfied L{int(self.satisfied_level)} (backup + restore drill first)"
+            )
         assert_capability_allowed(spec.id, read_only=spec.effects == Effect.READ_ONLY)
         self._capabilities[spec.id] = capability
 
@@ -44,7 +67,12 @@ class CapabilityRegistry:
         return select_capabilities(task_kind, self.specs())
 
 
-def default_registry() -> CapabilityRegistry:
-    registry = CapabilityRegistry()
+def default_registry(
+    satisfied_level: SafetyLevel = SafetyLevel.STOP_SECURED_PIPE,
+) -> CapabilityRegistry:
+    registry = CapabilityRegistry(satisfied_level)
     registry.register(WorkspaceInspect())
+    # Writes register only when the safety ladder allows them (backup + drill).
+    for capability in (FileWrite(), FileDelete()):
+        registry.register_if_allowed(capability)
     return registry

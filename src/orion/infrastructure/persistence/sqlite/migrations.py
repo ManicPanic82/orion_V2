@@ -8,6 +8,7 @@ Migration 004: project notes + event retention.
 Migration 005: scheduled_jobs (durable scheduler queue).
 Migration 006: action_records.job_id (link an action to its scheduled job).
 Migration 007: conversations + messages (persistent chat history).
+Migration 008: restore_drills (safety ladder L5 evidence before first write).
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -211,6 +212,20 @@ _MIGRATIONS: list[tuple[int, str]] = [
         );
         CREATE INDEX IF NOT EXISTS idx_messages_conversation
             ON messages(conversation_id, created_at, id);
+        """,
+    ),
+    (
+        8,
+        """
+        CREATE TABLE IF NOT EXISTS restore_drills (
+            id TEXT PRIMARY KEY,
+            backup_path TEXT NOT NULL,
+            backup_sha256 TEXT NOT NULL,
+            schema_version INTEGER NOT NULL,
+            passed INTEGER NOT NULL,
+            detail TEXT,
+            recorded_at TEXT NOT NULL
+        );
         """,
     ),
 ]

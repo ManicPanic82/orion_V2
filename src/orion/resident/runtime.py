@@ -44,6 +44,7 @@ from orion.infrastructure.os.windows.notify import (
     Notifier,
 )
 from orion.infrastructure.os.windows.stay_awake import StayAwake, is_low_battery
+from orion.infrastructure.persistence.sqlite.backup import ensure_restore_drill
 from orion.infrastructure.persistence.sqlite.conversations import ConversationStore
 from orion.infrastructure.persistence.sqlite.event_journal import EventJournal, append_event
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
@@ -57,6 +58,7 @@ from orion.infrastructure.workers.runner import ProcessWorker, WorkerResult
 from orion.resident.objective_runner import ObjectiveRunner
 from orion.resident.service import ResidentService
 from orion.shared.enums import SourceLabel
+from orion.shared.safety import SafetyLevel
 from orion.supervisor.stop_controller import StopController
 from orion.verifiers import base as verifiers_base
 from orion.verifiers.base import Verifier
@@ -129,7 +131,9 @@ class ResidentRuntime:
         self._service: ResidentService | None = None
         self._awake = StayAwake()
         self._notifier = Notifier(self._on_notification)
-        self.registry: CapabilityRegistry = default_registry()
+        self._safety_note = "backup not configured"
+        self.safety_level = self._compute_safety_level()
+        self.registry: CapabilityRegistry = default_registry(self.safety_level)
         self.verifiers: dict[str, Verifier] = cast(
             "dict[str, Verifier]", verifiers_base.default_registry()
         )
@@ -144,6 +148,19 @@ class ResidentRuntime:
             runner=self._gateway_runner,
         )
         self.objective_runner = ObjectiveRunner(db_path, self.gateway, self.verifiers)
+
+    def _compute_safety_level(self) -> SafetyLevel:
+        """L4/L5: a verified backup + restore drill before any write is possible."""
+        backup = self.config.backup
+        if not (backup.enabled and backup.directory):
+            return SafetyLevel.STOP_SECURED_PIPE
+        try:
+            drill = ensure_restore_drill(self.db_path, Path(backup.directory))
+        except Exception as exc:  # unwritable backup dir etc: run, but no writes
+            self._safety_note = f"backup/restore drill failed: {exc}"
+            return SafetyLevel.UNREACHABLE_BACKUP
+        self._safety_note = drill.detail or "restore drill passed"
+        return SafetyLevel.FILE_GIT_WRITES if drill.passed else SafetyLevel.UNREACHABLE_BACKUP
 
     # ── control plane (thread-safe; called from the pipe thread) ──────
     def status(self) -> dict[str, Any]:
@@ -165,6 +182,8 @@ class ResidentRuntime:
             "last_event_seq": self.journal.last_seq(),
             "uptime_s": round(time.monotonic() - self._started, 1),
             "stay_awake": self._awake.is_active,
+            "safety_level": int(self.safety_level),
+            "safety_note": self._safety_note,
         }
 
     def health(self) -> dict[str, Any]:
@@ -666,6 +685,8 @@ class ResidentRuntime:
             )
 
     def _snapshot_before(self, path: Path, preimage: str) -> str:
+        if not path.exists():
+            return ""  # creating a new file: undo removes it instead of restoring
         return self.snapshots.snapshot_file(path)
 
     def _gateway_runner(self, entrypoint: str, args: dict[str, Any]) -> WorkerResult:
