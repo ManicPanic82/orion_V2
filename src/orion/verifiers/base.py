@@ -65,4 +65,21 @@ class FileListCountsVerifier:
 
 
 def default_registry() -> dict[str, object]:
-    return {FileListCountsVerifier.id: FileListCountsVerifier()}
+    from orion.verifiers.jobs import (
+        EvidenceCitationVerifier,
+        MutationCheckVerifier,
+        NoWeakenedTestsVerifier,
+        SmallFixVerifier,
+        SymbolExistsVerifier,
+        TestOutcomeVerifier,
+    )
+
+    return {
+        FileListCountsVerifier.id: FileListCountsVerifier(),
+        SymbolExistsVerifier.id: SymbolExistsVerifier(),
+        EvidenceCitationVerifier.id: EvidenceCitationVerifier(),
+        TestOutcomeVerifier.id: TestOutcomeVerifier(),
+        NoWeakenedTestsVerifier.id: NoWeakenedTestsVerifier(),
+        SmallFixVerifier.id: SmallFixVerifier(),
+        MutationCheckVerifier.id: MutationCheckVerifier(),
+    }

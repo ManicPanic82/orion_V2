@@ -70,7 +70,7 @@ def test_read_only_allowed_in_phase_zero():
         persist_intent=lambda r: calls.append("intended"),
         persist_dispatched=lambda r: calls.append("dispatched"),
         persist_outcome=lambda r: calls.append("outcome"),
-        runner=lambda ep, args: _FakeResult(),
+        runner=lambda ep, args, limits=None: _FakeResult(),
     )
     result = gateway.dispatch("tsk_1", "workspace.inspect", {"path": "."})
     assert result.success
@@ -79,7 +79,9 @@ def test_read_only_allowed_in_phase_zero():
 
 
 def test_mutating_blocked_in_phase_zero():
-    gateway = ActionGateway({"file.write": _write_spec()}, runner=lambda ep, args: _FakeResult())
+    gateway = ActionGateway(
+        {"file.write": _write_spec()}, runner=lambda ep, args, limits=None: _FakeResult()
+    )
     with pytest.raises(RuntimeError, match="not allowed in phase 0"):
         gateway.dispatch("tsk_1", "file.write", {"path": "a.txt"})
 
@@ -95,7 +97,7 @@ def test_mutating_allowed_from_phase_4_with_snapshot_before_dispatch(tmp_path: P
         assert preimage  # sha256 precondition captured before dispatch
         return "snap_1"
 
-    def runner(entrypoint: str, args: dict) -> _FakeResult:
+    def runner(entrypoint: str, args: dict, limits=None) -> _FakeResult:
         order.append("ran")
         return _FakeResult()
 
@@ -117,7 +119,7 @@ def test_mutating_allowed_from_phase_4_with_snapshot_before_dispatch(tmp_path: P
 def test_stop_blocks_before_dispatch():
     ran = False
 
-    def runner(entrypoint: str, args: dict) -> _FakeResult:
+    def runner(entrypoint: str, args: dict, limits=None) -> _FakeResult:
         nonlocal ran
         ran = True
         return _FakeResult()
@@ -138,7 +140,7 @@ def test_intent_redacts_secrets():
     gateway = ActionGateway(
         {"workspace.inspect": _inspect_spec()},
         persist_intent=lambda r: seen.append(r.intent.args_redacted if r.intent else None),
-        runner=lambda ep, args: _FakeResult(),
+        runner=lambda ep, args, limits=None: _FakeResult(),
     )
     gateway.dispatch("tsk_1", "workspace.inspect", {"path": ".", "api_token": "sekrit"})
     assert seen == [{"path": ".", "api_token": "<redacted>"}]
@@ -160,7 +162,7 @@ def test_invalid_args_rejected_before_intent():
     gateway = ActionGateway(
         {"workspace.inspect": spec},
         persist_intent=lambda r: persisted.append(r),
-        runner=lambda ep, args: _FakeResult(),
+        runner=lambda ep, args, limits=None: _FakeResult(),
     )
     with pytest.raises(ValueError, match="missing required property 'path'"):
         gateway.dispatch("tsk_1", "workspace.inspect", {})

@@ -10,6 +10,8 @@ from __future__ import annotations
 from orion.capabilities.base import Capability
 from orion.capabilities.file_tools import FileDelete, FileWrite
 from orion.capabilities.git_tools import GitDiff, GitSnapshot
+from orion.capabilities.shell_tools import ShellExec
+from orion.capabilities.test_tools import TestRun
 from orion.capabilities.workspace_inspect import WorkspaceInspect
 from orion.domain.models import CapabilitySpec, select_capabilities
 from orion.shared.enums import Effect
@@ -74,6 +76,7 @@ def default_registry(
     registry = CapabilityRegistry(satisfied_level)
     registry.register(WorkspaceInspect())
     # Writes register only when the safety ladder allows them (backup + drill).
-    for capability in (FileWrite(), FileDelete(), GitSnapshot(), GitDiff()):
+    # Shell/build-test needs L7, which this build does not satisfy yet.
+    for capability in (FileWrite(), FileDelete(), GitSnapshot(), GitDiff(), ShellExec(), TestRun()):
         registry.register_if_allowed(capability)
     return registry

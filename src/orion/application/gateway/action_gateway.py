@@ -70,7 +70,7 @@ class ActionGateway:
         persist_outcome: Callable[[ActionRecord], None] | None = None,
         stop_flag: Callable[[], bool] | None = None,
         snapshot_before: Callable[[Path, str], str] | None = None,
-        runner: Callable[[str, dict[str, Any]], Any] | None = None,
+        runner: Callable[..., Any] | None = None,
     ) -> None:
         self._registry = registry
         self._persist_intent = persist_intent or (lambda r: None)
@@ -153,7 +153,8 @@ class ActionGateway:
                 evidence=ev,
             )
 
-        result = self._runner(spec.entrypoint, args)
+        # The capability's declared limits bound the worker (timeout, output).
+        result = self._runner(spec.entrypoint, args, spec.limits)
         evidence = Evidence(
             exit_code=getattr(result, "exit_code", 0),
             artifact_id=getattr(result, "artifact_id", None),

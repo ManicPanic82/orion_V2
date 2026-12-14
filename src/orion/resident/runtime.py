@@ -705,8 +705,10 @@ class ResidentRuntime:
             return ""  # creating a new file: undo removes it instead of restoring
         return self.snapshots.snapshot_file(path)
 
-    def _gateway_runner(self, entrypoint: str, args: dict[str, Any]) -> WorkerResult:
-        return self._run_worker(entrypoint, args)
+    def _gateway_runner(
+        self, entrypoint: str, args: dict[str, Any], limits: Limits | None = None
+    ) -> WorkerResult:
+        return self._run_worker(entrypoint, args, limits)
 
     def _run_worker(
         self, entrypoint: str, args: dict[str, Any], limits: Limits | None = None
