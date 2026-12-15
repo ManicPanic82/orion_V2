@@ -60,7 +60,8 @@ class MemoryPage(QWidget):
         self._correct = QPushButton("Correct")
         self._delete = QPushButton("Delete")
         self._export = QPushButton("Export")
-        for button in (self._confirm, self._correct, self._delete, self._export):
+        self._retention = QPushButton("Retention…")
+        for button in (self._confirm, self._correct, self._delete, self._export, self._retention):
             actions.addWidget(button)
         layout.addLayout(actions)
         self._status = QLabel("")
@@ -73,6 +74,7 @@ class MemoryPage(QWidget):
         self._correct.clicked.connect(self.correct_selected)
         self._delete.clicked.connect(self.delete_selected)
         self._export.clicked.connect(self.export)
+        self._retention.clicked.connect(self.apply_retention)
         self.refresh()
 
     # ── data ──────────────────────────────────────────────────────────
@@ -102,10 +104,10 @@ class MemoryPage(QWidget):
 
     def _op(self, action: str, **fields: Any) -> dict[str, Any] | None:
         response = send_op("memory", self._pipe, timeout_s=1.0, action=action, **fields)
+        self.refresh()  # first: refresh may touch the status label
         self._status.setText(
             f"{action}: ok" if response and response.get("ok") else f"{action}: failed"
         )
-        self.refresh()
         result: dict[str, Any] | None = response
         return result
 
@@ -128,6 +130,25 @@ class MemoryPage(QWidget):
         entry = self.selected_entry()
         if entry is not None:
             self._op("delete", id=entry["id"])
+
+    def apply_retention(self, keep_days: int | None = None) -> dict[str, Any] | None:
+        """Delete old UNCONFIRMED records (confirmed ones are always kept)."""
+        if keep_days is None:
+            keep_days, ok = QInputDialog.getInt(
+                self, "Retention", "Delete unconfirmed memories older than (days):", 90, 1, 3650
+            )
+            if not ok:
+                return None
+        response = send_op(
+            "memory", self._pipe, timeout_s=2.0, action="retention", keep_days=keep_days
+        )
+        self.refresh()
+        self._status.setText(
+            f"retention: removed {response.get('removed')} records"
+            if response and response.get("ok")
+            else "retention: failed"
+        )
+        return response
 
     def export(self, path: Path | None = None) -> Path | None:
         response = send_op("memory", self._pipe, timeout_s=2.0, action="export")

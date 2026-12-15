@@ -558,3 +558,19 @@ def test_memory_and_skill_ops(runtime_env: tuple[ResidentRuntime, str, Path]) ->
 
     missing = _request(pipe_name, {"op": "memory", "action": "confirm", "id": "missing"})
     assert missing["ok"] is False
+
+
+def test_document_and_experience_ops(
+    runtime_env: tuple[ResidentRuntime, str, Path], tmp_path: Path
+) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    doc = tmp_path / "readme.txt"
+    doc.write_text("unique zebra documentation about pipes", encoding="utf-8")
+    indexed = _request(pipe_name, {"op": "document", "action": "index", "path": str(doc)})
+    assert indexed["ok"] is True, indexed
+    found = _request(pipe_name, {"op": "document", "action": "search", "query": "zebra"})
+    assert found["hits"], found
+    listed = _request(pipe_name, {"op": "document", "action": "list"})
+    assert len(listed["documents"]) == 1
+    experiences = _request(pipe_name, {"op": "experience", "action": "list"})
+    assert experiences["ok"] is True

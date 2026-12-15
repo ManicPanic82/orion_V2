@@ -12,6 +12,7 @@ Migration 008: restore_drills (safety ladder L5 evidence before first write).
 Migration 009: tasks.capability_id + tasks.args (task engine steps).
 Migration 010: tasks.title (user-visible step name survives restart).
 Migration 011: memories FTS5 index + triggers; skills (versioned, rollback).
+Migration 012: documents (FTS5) + experiences (what past runs taught us).
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -276,6 +277,46 @@ _MIGRATIONS: list[tuple[int, str]] = [
             UNIQUE(name, version)
         );
         CREATE INDEX IF NOT EXISTS idx_skills_name ON skills(name, version);
+        """,
+    ),
+    (
+        12,
+        """
+        CREATE TABLE IF NOT EXISTS documents (
+            id TEXT PRIMARY KEY,
+            path TEXT NOT NULL UNIQUE,
+            title TEXT,
+            content TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            indexed_at TEXT NOT NULL
+        );
+        CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
+            content,
+            content='documents',
+            content_rowid='rowid',
+            tokenize='unicode61'
+        );
+        CREATE TRIGGER IF NOT EXISTS documents_ai AFTER INSERT ON documents BEGIN
+            INSERT INTO documents_fts(rowid, content) VALUES (new.rowid, new.content);
+        END;
+        CREATE TRIGGER IF NOT EXISTS documents_ad AFTER DELETE ON documents BEGIN
+            INSERT INTO documents_fts(documents_fts, rowid, content)
+            VALUES ('delete', old.rowid, old.content);
+        END;
+        CREATE TRIGGER IF NOT EXISTS documents_au AFTER UPDATE ON documents BEGIN
+            INSERT INTO documents_fts(documents_fts, rowid, content)
+            VALUES ('delete', old.rowid, old.content);
+            INSERT INTO documents_fts(rowid, content) VALUES (new.rowid, new.content);
+        END;
+        CREATE TABLE IF NOT EXISTS experiences (
+            id TEXT PRIMARY KEY,
+            summary TEXT NOT NULL,
+            outcome TEXT NOT NULL,
+            task_id TEXT,
+            details TEXT,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_experiences_created ON experiences(created_at);
         """,
     ),
 ]

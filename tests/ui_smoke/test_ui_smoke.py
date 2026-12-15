@@ -285,3 +285,26 @@ def test_memory_page_shows_provenance_and_controls(app, monkeypatch) -> None:
     finally:
         page.deleteLater()
         app.processEvents()
+
+
+def test_memory_retention_calls_the_resident(app, monkeypatch) -> None:
+    from orion.ui import memory as memory_module
+
+    calls: list[dict] = []
+
+    def fake_send_op(op, pipe_name=None, timeout_s=2.0, **fields):
+        calls.append({"op": op, **fields})
+        if fields.get("action") == "retention":
+            return {"op": "memory", "ok": True, "removed": 2}
+        return {"op": "memory", "ok": True, "entries": []}
+
+    monkeypatch.setattr(memory_module, "send_op", fake_send_op)
+    page = memory_module.MemoryPage("orion-test-pipe")
+    try:
+        response = page.apply_retention(keep_days=30)
+        assert response["removed"] == 2
+        assert {"op": "memory", "action": "retention", "keep_days": 30} in calls
+        assert "removed 2" in page._status.text()
+    finally:
+        page.deleteLater()
+        app.processEvents()

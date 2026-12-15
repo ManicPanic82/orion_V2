@@ -1,0 +1,82 @@
+{
+  "suite": "orion.phase6.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-15",
+  "overall": "PASSED",
+  "note": "Phase 6 (Memory/skills, R2). Every criterion cites executed tests. Embeddings were not added: FTS5 retrieval passed its eval at recall@3 = 1.0, so ADR-018's 'embeddings only on demonstrated failure' condition is not met.",
+  "criteria": [
+    {
+      "id": "five_memory_kinds_provenance",
+      "requirement": "5 memory types + provenance",
+      "status": "PASSED",
+      "evidence": "MemoryStore (tests/integration/test_memories.py): all five kinds round-trip; source, confidence, scope, created/confirmed timestamps and contradiction ids persist; export includes provenance."
+    },
+    {
+      "id": "fts5_retrieval_no_embeddings",
+      "requirement": "FTS5 retrieval (embeddings only on demonstrated failure)",
+      "status": "PASSED",
+      "evidence": "tests/eval/test_memory_retrieval.py: 10-record corpus, 12 queries, recall@3 = 1.0. No embedding dependency was added (ADR-018)."
+    },
+    {
+      "id": "consolidation_contradictions",
+      "requirement": "Consolidation + contradictions",
+      "status": "PASSED",
+      "evidence": "HeuristicConsolidator (tests/unit/test_consolidation.py): duplicates, opposite negation (auxiliaries/plurals normalised), different numeric values. MemoryService marks contradictions on BOTH records and returns them; a contradiction never deletes or unconfirms the user's fact (test_memories.py)."
+    },
+    {
+      "id": "memory_nav_controls",
+      "requirement": "Memory nav with correction/export/retention/deletion",
+      "status": "PASSED",
+      "evidence": "src/orion/ui/memory.py (Memory nav item) with Confirm / Correct / Delete / Export / Retention controls; ui_smoke covers provenance display, the ~ Unconfirmed marker, contradiction flag, confirm and retention calls. Retention never deletes confirmed records (integration test)."
+    },
+    {
+      "id": "experience_records",
+      "requirement": "Experience records",
+      "status": "PASSED",
+      "evidence": "ExperienceStore (record/recent/for_task, restart-safe: tests/integration/test_experiences.py) and the TaskEngine records one experience per finished objective with its outcome, steps, retries and budget status (test_task_engine.py::test_engine_records_experience_after_run)."
+    },
+    {
+      "id": "versioned_skills_rollback",
+      "requirement": "Versioned skills + rollback",
+      "status": "PASSED",
+      "evidence": "SkillStore is append-only; rollback creates a NEW version with the old content and history stays intact (tests/integration/test_skills.py). Skill ops are served by the resident (test_memory_and_skill_ops)."
+    },
+    {
+      "id": "document_search",
+      "requirement": "Document search",
+      "status": "PASSED",
+      "evidence": "DocumentStore over FTS5 (documents + triggers, migration 012): index a file, search by content, re-index replaces, delete removes from the index, oversize rejected (tests/integration/test_documents.py); resident document ops (test_document_and_experience_ops)."
+    },
+    {
+      "id": "unit_trust_labels",
+      "requirement": "Unit: trust labels, contradiction, inference != user fact, deletion",
+      "status": "PASSED",
+      "evidence": "test_memories.py: inference is never user-confirmed (confirm without a user action raises), contradiction both sides, deletion drops FTS + references, poisoned content keeps source=web and cannot confirm itself."
+    },
+    {
+      "id": "integration_fts5_deletion",
+      "requirement": "Integration: FTS5 + derived-summary deletion",
+      "status": "PASSED_WITH_NOTE",
+      "evidence": "FTS5 index stays correct across insert/update/delete (triggers, tested). NOTE: no derived-summary records exist in this design (the outbox is not event-sourced summaries), so that specific deletion path is not applicable; deletion does clear FTS entries and contradiction references."
+    },
+    {
+      "id": "e2e_source_shown_contradictions",
+      "requirement": "E2E: source shown, contradictions surfaced",
+      "status": "PASSED",
+      "evidence": "Memory page displays source labels, ~ Unconfirmed inferences and contradiction flags (ui_smoke); the contradiction op lists both sides over the pipe."
+    },
+    {
+      "id": "resilience_deletion_poisoning",
+      "requirement": "Resilience: deletion/poisoning",
+      "status": "PASSED",
+      "evidence": "Deletion is tested through the store and the FTS triggers; a poisoned record (prompt-injection text from WEB) stays untrusted, unconfirmable and does not displace or unconfirm user-confirmed facts (test_memories.py)."
+    }
+  ],
+  "exit_criteria": {
+    "context_persists_with_source": true,
+    "contradictions_surfaced": true,
+    "inferences_never_user_confirmed": true,
+    "deletion_poisoning_tested": true,
+    "skill_saved_and_rolled_back": true
+  }
+}

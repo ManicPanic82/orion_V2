@@ -292,3 +292,23 @@ def test_resume_remaps_dependency_after_retry(
     remapped = next(t for t in _tasks(runtime, objective.id) if t.id == dependent.id)
     assert retry.id in remapped.depends_on
     assert original.id not in remapped.depends_on
+
+
+def test_engine_records_experience_after_run(
+    engine_env: tuple[TaskEngine, ResidentRuntime], tmp_path: Path
+) -> None:
+    from orion.infrastructure.persistence.sqlite.experiences import ExperienceStore
+
+    engine, runtime = engine_env
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("a", encoding="utf-8")
+    report = engine.start(
+        "Inspect",
+        str(workspace),
+        [StepSpec("inspect", "workspace.inspect", {"path": str(workspace)}, "file_list_counts")],
+    )
+    assert report.outcome == "verified"
+    recent = ExperienceStore(runtime.db_path).recent()
+    assert recent and recent[0].outcome == "verified"
+    assert recent[0].task_id == report.objective_id

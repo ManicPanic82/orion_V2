@@ -46,7 +46,9 @@ from orion.infrastructure.os.windows.notify import (
 from orion.infrastructure.os.windows.stay_awake import StayAwake, is_low_battery
 from orion.infrastructure.persistence.sqlite.backup import ensure_restore_drill
 from orion.infrastructure.persistence.sqlite.conversations import ConversationStore
+from orion.infrastructure.persistence.sqlite.documents import DocumentStore
 from orion.infrastructure.persistence.sqlite.event_journal import EventJournal, append_event
+from orion.infrastructure.persistence.sqlite.experiences import ExperienceStore
 from orion.infrastructure.persistence.sqlite.memories import MemoryStore
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
 from orion.infrastructure.persistence.sqlite.project_notes import ProjectNoteStore
@@ -123,6 +125,8 @@ class ResidentRuntime:
         self.project_notes = ProjectNoteStore(db_path)
         self.memories = MemoryStore(db_path)
         self.memory_service = MemoryService(self.memories)
+        self.documents = DocumentStore(db_path)
+        self.experiences = ExperienceStore(db_path)
         self.skills = SkillStore(db_path)
         self.stop = StopController(stop_state_path)
         self.loop = asyncio.new_event_loop()
@@ -375,6 +379,54 @@ class ResidentRuntime:
         except (ValueError, KeyError, PermissionError, OSError) as exc:
             return {"op": "memory", "ok": False, "action": action, "error": str(exc)}
         return {"op": "memory", "ok": False, "action": action, "error": "unknown action"}
+
+    def document_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]:
+        try:
+            if action == "index":
+                record = self.documents.index_file(Path(str(fields["path"])))
+                return {"op": "document", "ok": True, "action": action, "document": asdict(record)}
+            if action == "search":
+                hits = self.documents.search(
+                    str(fields.get("query", "")), int(fields.get("limit", 20))
+                )
+                return {
+                    "op": "document",
+                    "ok": True,
+                    "action": action,
+                    "hits": [{"document": asdict(h.document), "rank": h.rank} for h in hits],
+                }
+            if action == "list":
+                return {
+                    "op": "document",
+                    "ok": True,
+                    "action": action,
+                    "documents": [
+                        asdict(d)
+                        for d in self.documents.list_documents(int(fields.get("limit", 100)))
+                    ],
+                }
+            if action == "delete":
+                deleted = self.documents.delete(str(fields["id"]))
+                return {"op": "document", "ok": True, "action": action, "deleted": deleted}
+        except (ValueError, KeyError, OSError) as exc:
+            return {"op": "document", "ok": False, "action": action, "error": str(exc)}
+        return {"op": "document", "ok": False, "action": action, "error": "unknown action"}
+
+    def experience_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]:
+        if action in ("list", "recent"):
+            limit = int(fields.get("limit", 20))
+            entries = (
+                self.experiences.for_task(str(fields["task_id"]))
+                if fields.get("task_id")
+                else self.experiences.recent(limit)
+            )
+            return {
+                "op": "experience",
+                "ok": True,
+                "action": action,
+                "experiences": [asdict(e) for e in entries],
+            }
+        return {"op": "experience", "ok": False, "action": action, "error": "unknown action"}
 
     def skill_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]:
         try:

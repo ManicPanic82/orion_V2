@@ -213,7 +213,23 @@ class TaskEngine:
         report = self._report(objective_id)
         if self._budget_exceeded:
             self._emit_finish(objective_id, report.outcome, self._budget_exceeded)
+        self._record_experience(objective_id, report)
         return report
+
+    def _record_experience(self, objective_id: str, report: ObjectiveReport) -> None:
+        from orion.infrastructure.persistence.sqlite.experiences import ExperienceStore
+
+        ExperienceStore(self.db_path).record(
+            summary=f"objective {objective_id}: {report.outcome}",
+            outcome=report.outcome,
+            task_id=objective_id,
+            details={
+                "task_states": report.task_states,
+                "steps_run": report.steps_run,
+                "retries": report.retries,
+                "budget_exceeded": report.budget_exceeded,
+            },
+        )
 
     def resume(self, objective_id: str) -> ObjectiveReport:
         """Recover a crashed run, then continue the objective."""
