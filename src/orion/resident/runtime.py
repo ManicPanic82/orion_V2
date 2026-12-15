@@ -32,10 +32,12 @@ from orion.application.cognitive.context_budget import ContextBudget
 from orion.application.cognitive.request_builder import HistoryTurn, build_request
 from orion.application.gateway.action_gateway import ActionGateway
 from orion.application.ports.model import ModelProvider
+from orion.application.resource.manager import ActivityTracker, ResourceGovernor
+from orion.application.routing.router import ModelRouter, RoutingPolicy
 from orion.capabilities.registry import CapabilityRegistry, default_registry
 from orion.config import OrionConfig
 from orion.domain.action import ActionRecord
-from orion.domain.models import Budgets, DomainEvent, Limits
+from orion.domain.models import Budgets, DomainEvent, Limits, ModelProfile
 from orion.infrastructure.ipc.pipe import PIPE_ERROR, PipeClient
 from orion.infrastructure.os.windows.notify import (
     NOTIFY_DONE,
@@ -51,6 +53,7 @@ from orion.infrastructure.persistence.sqlite.event_journal import EventJournal, 
 from orion.infrastructure.persistence.sqlite.experiences import ExperienceStore
 from orion.infrastructure.persistence.sqlite.memories import MemoryStore
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
+from orion.infrastructure.persistence.sqlite.model_profiles import ModelProfileStore
 from orion.infrastructure.persistence.sqlite.project_notes import ProjectNoteStore
 from orion.infrastructure.persistence.sqlite.scheduled_jobs import (
     ScheduledJobRecord,
@@ -127,6 +130,7 @@ class ResidentRuntime:
         self.memory_service = MemoryService(self.memories)
         self.documents = DocumentStore(db_path)
         self.experiences = ExperienceStore(db_path)
+        self.profiles = ModelProfileStore(db_path)
         self.skills = SkillStore(db_path)
         self.stop = StopController(stop_state_path)
         self.loop = asyncio.new_event_loop()
@@ -379,6 +383,83 @@ class ResidentRuntime:
         except (ValueError, KeyError, PermissionError, OSError) as exc:
             return {"op": "memory", "ok": False, "action": action, "error": str(exc)}
         return {"op": "memory", "ok": False, "action": action, "error": "unknown action"}
+
+    def models_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]:
+        """Adaptive models/resources (Phase 7): profiles, routing, resources."""
+        try:
+            if action == "profile_upsert":
+                profile = ModelProfile(
+                    id=str(fields["model_id"]),
+                    task_kind=str(fields.get("task_kind", "")),
+                    digest=str(fields.get("digest", "")),
+                    provider=str(fields.get("provider", "ollama")),
+                    num_ctx=int(fields.get("num_ctx", self.config.model.num_ctx)),
+                    warm_tokens_per_sec=float(fields.get("warm_tokens_per_sec", 0.0)),
+                    first_token_ms=float(fields.get("first_token_ms", 0.0)),
+                    peak_vram_mb=int(fields.get("peak_vram_mb", 0)),
+                    cold_start_s=float(fields.get("cold_start_s", 0.0)),
+                    tool_call_valid_rate=float(fields.get("tool_call_valid_rate", 0.0)),
+                    correct_capability_rate=float(fields.get("correct_capability_rate", 0.0)),
+                )
+                saved = self.profiles.upsert(profile)
+                return {"op": "models", "ok": True, "action": action, "profile": asdict(saved)}
+            if action in ("profiles", "list"):
+                return {
+                    "op": "models",
+                    "ok": True,
+                    "action": action,
+                    "profiles": [
+                        asdict(p) for p in self.profiles.list_profiles(fields.get("task_kind"))
+                    ],
+                }
+            if action == "route":
+                router = ModelRouter(
+                    self.profiles.list_profiles(),
+                    RoutingPolicy(primary_model=self.config.model.name),
+                )
+                decision = router.route(str(fields.get("task_kind", "")))
+                decision_id = self.profiles.record_decision(decision)
+                return {
+                    "op": "models",
+                    "ok": True,
+                    "action": action,
+                    "decision_id": decision_id,
+                    "decision": asdict(decision),
+                }
+            if action == "decisions":
+                return {
+                    "op": "models",
+                    "ok": True,
+                    "action": action,
+                    "decisions": [
+                        asdict(d)
+                        for d in self.profiles.recent_decisions(int(fields.get("limit", 20)))
+                    ],
+                }
+            if action == "resources":
+                from orion.infrastructure.model.vram import free_vram_mb
+
+                governor = ResourceGovernor(
+                    vram_probe=lambda: free_vram_mb(self.config.model.gpu_uuid)
+                )
+                state = governor.evaluate(
+                    int(fields.get("required_vram_mb", 3000)), self.config.model.num_ctx
+                )
+                return {
+                    "op": "models",
+                    "ok": True,
+                    "action": action,
+                    "resources": {
+                        "mode": state.mode.value,
+                        "num_ctx": state.num_ctx,
+                        "free_vram_mb": state.free_vram_mb,
+                        "reason": state.reason,
+                        "idle": ActivityTracker().is_idle(),
+                    },
+                }
+        except (ValueError, KeyError, OSError) as exc:
+            return {"op": "models", "ok": False, "action": action, "error": str(exc)}
+        return {"op": "models", "ok": False, "action": action, "error": "unknown action"}
 
     def document_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]:
         try:

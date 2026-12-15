@@ -104,6 +104,27 @@ class OllamaAdapter(ModelProvider):
                 return found
         return None
 
+    def loaded_models(self) -> list[str]:
+        """Model names currently resident in the Ollama server (/api/ps)."""
+        try:
+            response = httpx.get(f"{self.base_url}/api/ps", timeout=PROBE_TIMEOUT_S)
+            response.raise_for_status()
+            models = response.json().get("models", [])
+        except (httpx.HTTPError, ValueError):
+            return []
+        return [str(m.get("name") or m.get("model") or "") for m in models if m]
+
+    def unload(self, model_id: str) -> None:
+        """Ask Ollama to unload a model (keep_alive=0)."""
+        try:
+            httpx.post(
+                f"{self.base_url}/api/generate",
+                json={"model": model_id, "keep_alive": 0},
+                timeout=PROBE_TIMEOUT_S,
+            )
+        except httpx.HTTPError:
+            return
+
     def inventory(self) -> list[ModelProfile]:
         try:
             response = httpx.get(f"{self.base_url}/api/tags", timeout=PROBE_TIMEOUT_S)

@@ -54,6 +54,8 @@ class ResidentControl(Protocol):
 
     def document_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]: ...
 
+    def models_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]: ...
+
     def experience_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]: ...
 
     def notes_list(self, aggregate_id: str) -> dict[str, Any]: ...
@@ -205,6 +207,9 @@ class ResidentService:
         if op == "experience":
             fields = {k: v for k, v in message.items() if k not in ("op", "action")}
             return self.control.experience_op(str(message.get("action", "")), fields)
+        if op == "models":
+            fields = {k: v for k, v in message.items() if k not in ("op", "action")}
+            return self.control.models_op(str(message.get("action", "")), fields)
         if op == "notes_list":
             return self.control.notes_list(str(message.get("objective_id", "")))
         if op == "notes_add":

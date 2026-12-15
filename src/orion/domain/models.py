@@ -215,10 +215,11 @@ class MemoryRecord:
 
 @dataclass
 class ModelProfile:
-    """Measured capability profile for one model digest."""
+    """Measured capability profile for one model digest and task kind."""
 
     id: str = ""  # e.g. "orion-heretic-q4km"
     digest: str = ""  # SHA-256 of GGUF or blob digest
+    task_kind: str = ""  # "" = general; else "J1".."J5", "chat", ...
     provider: str = "ollama"
     num_ctx: int = 8192
     warm_tokens_per_sec: float = 0.0

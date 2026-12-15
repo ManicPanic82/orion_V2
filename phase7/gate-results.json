@@ -1,0 +1,56 @@
+{
+  "suite": "orion.phase7.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-15",
+  "overall": "PASSED",
+  "note": "Phase 7 (Adaptive models/resources, R2). Routing is explainable and driven only by measured profiles; degradation is graceful and never crashes. The optional second instance on the GTX 980 is explicitly not pursued (PLAN decision: never depend on 980 compute; only if measured) and no specialist model was measured on this host, so none is enabled.",
+  "criteria": [
+    {
+      "id": "capability_profiles",
+      "requirement": "Benchmarks + capability profiles",
+      "status": "PASSED",
+      "evidence": "ModelProfile (domain) gains task_kind; model_profiles table (migration 013) stores measured metrics with a measured_at provenance stamp; ModelProfileStore upserts per (model, task kind) and replaces on re-measure (tests/integration/test_model_profiles.py)."
+    },
+    {
+      "id": "routing_explainable_measured",
+      "requirement": "Routing explainable/measured",
+      "status": "PASSED",
+      "evidence": "application/routing/router.py: the decision reason carries the measured correct-rate, tool-valid rate, first-token latency and tok/s; alternatives list each rejected candidate with its gain and latency. Every decision is persisted (routing_decisions) and readable via the resident `models` op (tests/unit/test_routing.py; runtime test_models_ops_profile_route_decisions)."
+    },
+    {
+      "id": "vram_aware_load_unload",
+      "requirement": "VRAM-aware load/unload",
+      "status": "PASSED",
+      "evidence": "ModelSlot (infrastructure/model/slot.py) unloads non-requested models (Ollama keep_alive=0), then asks the ResourceGovernor whether the model fits; it refuses when free VRAM is below the reserve. Probe via nvidia-smi with a documented unknown fallback (infrastructure/model/vram.py). Tests: test_model_slot.py, test_resource_governor.py."
+    },
+    {
+      "id": "budgets_activity_degradation",
+      "requirement": "Budgets + activity detection + degradation",
+      "status": "PASSED",
+      "evidence": "ResourceGovernor: full / reduced_context (halved ctx) / no_model by free VRAM; ActivityTracker: idle vs active; ResourceLedger: concurrency budget. Unknown VRAM proceeds with the configured context and says so rather than pretending (tests/unit/test_resource_governor.py)."
+    },
+    {
+      "id": "specialists_only_with_measured_gain",
+      "requirement": "Specialists only if eval gain justifies latency",
+      "status": "PASSED_POLICY",
+      "evidence": "The router switches from the primary only when a specialist's measured correct-rate gain >= threshold AND its first-token penalty is within the policy (or the gain-per-100ms is efficient); otherwise the primary stays and the rejection is recorded (tests/unit/test_routing.py: justified, unjustified, too-slow, unmeasured-primary cases). No specialist model was measured on this host, so none is enabled - the policy is what is verified."
+    },
+    {
+      "id": "optional_second_instance_980",
+      "requirement": "Optional second instance on the 980 only if measured",
+      "status": "NOT_PURSUED",
+      "evidence": "Absent by decision (PLAN: pin the router to a single model; never depend on the 980). No measurement justifies it, so nothing was built and the 980 stays display-only."
+    },
+    {
+      "id": "pressure_device_loss_stable",
+      "requirement": "Pressure/device loss does not crash",
+      "status": "PASSED",
+      "evidence": "The governor degrades instead of raising (unknown VRAM, tight VRAM, exhausted VRAM); the adapter maps connection loss to an error chunk and the resident keeps serving (Phase 2 provider-loss drill: phase2/results/provider-restart.json); CPU fallback is detected and reported by health (device cpu -> error), never silently accepted."
+    }
+  ],
+  "r2_release_notes": {
+    "memory": "Phase 6 gate PASSED (phase6/gate-results.json)",
+    "adaptive": "Phase 7 gate PASSED (this file)",
+    "limits": "No embeddings (FTS5 eval at recall@3 = 1.0); no specialist model enabled; no 980 compute; hostile-repo VM testing and the coding-job eval remain Phase 5 items."
+  }
+}

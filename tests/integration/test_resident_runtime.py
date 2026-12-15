@@ -574,3 +574,46 @@ def test_document_and_experience_ops(
     assert len(listed["documents"]) == 1
     experiences = _request(pipe_name, {"op": "experience", "action": "list"})
     assert experiences["ok"] is True
+
+
+def test_models_ops_profile_route_decisions(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    primary = "orion-heretic-q4km"  # config default
+    added = _request(
+        pipe_name,
+        {
+            "op": "models",
+            "action": "profile_upsert",
+            "model_id": primary,
+            "task_kind": "J1",
+            "correct_capability_rate": 1.0,
+            "first_token_ms": 250,
+            "tool_call_valid_rate": 1.0,
+        },
+    )
+    assert added["ok"] is True and added["profile"]["measured_at"]
+    specialist = _request(
+        pipe_name,
+        {
+            "op": "models",
+            "action": "profile_upsert",
+            "model_id": "specialist",
+            "task_kind": "J1",
+            "correct_capability_rate": 0.6,
+            "first_token_ms": 200,
+        },
+    )
+    assert specialist["ok"] is True
+
+    routed = _request(pipe_name, {"op": "models", "action": "route", "task_kind": "J1"})
+    assert routed["decision"]["chosen_model"] == primary
+    assert "does not justify" in routed["decision"]["reason"]
+    decisions = _request(pipe_name, {"op": "models", "action": "decisions"})
+    assert decisions["decisions"][0]["task_kind"] == "J1"
+    resources = _request(pipe_name, {"op": "models", "action": "resources"})
+    assert resources["ok"] is True
+    assert resources["resources"]["mode"] in ("full", "reduced_context", "no_model")
+    invalid = _request(pipe_name, {"op": "models", "action": "profile_upsert"})
+    assert invalid["ok"] is False

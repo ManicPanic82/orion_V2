@@ -13,6 +13,7 @@ Migration 009: tasks.capability_id + tasks.args (task engine steps).
 Migration 010: tasks.title (user-visible step name survives restart).
 Migration 011: memories FTS5 index + triggers; skills (versioned, rollback).
 Migration 012: documents (FTS5) + experiences (what past runs taught us).
+Migration 013: model_profiles (measured capability) + routing_decisions.
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -317,6 +318,36 @@ _MIGRATIONS: list[tuple[int, str]] = [
             created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_experiences_created ON experiences(created_at);
+        """,
+    ),
+    (
+        13,
+        """
+        CREATE TABLE IF NOT EXISTS model_profiles (
+            model_id TEXT NOT NULL,
+            task_kind TEXT NOT NULL DEFAULT '',
+            digest TEXT NOT NULL DEFAULT '',
+            provider TEXT NOT NULL DEFAULT 'ollama',
+            num_ctx INTEGER NOT NULL DEFAULT 8192,
+            warm_tokens_per_sec REAL NOT NULL DEFAULT 0,
+            first_token_ms REAL NOT NULL DEFAULT 0,
+            peak_vram_mb INTEGER NOT NULL DEFAULT 0,
+            cold_start_s REAL NOT NULL DEFAULT 0,
+            tool_call_valid_rate REAL NOT NULL DEFAULT 0,
+            correct_capability_rate REAL NOT NULL DEFAULT 0,
+            measured_at TEXT NOT NULL,
+            PRIMARY KEY (model_id, task_kind)
+        );
+        CREATE TABLE IF NOT EXISTS routing_decisions (
+            id TEXT PRIMARY KEY,
+            task_kind TEXT NOT NULL,
+            chosen_model TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            alternatives TEXT,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_routing_decisions_kind
+            ON routing_decisions(task_kind, created_at);
         """,
     ),
 ]
