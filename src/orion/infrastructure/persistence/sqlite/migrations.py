@@ -11,6 +11,7 @@ Migration 007: conversations + messages (persistent chat history).
 Migration 008: restore_drills (safety ladder L5 evidence before first write).
 Migration 009: tasks.capability_id + tasks.args (task engine steps).
 Migration 010: tasks.title (user-visible step name survives restart).
+Migration 011: memories FTS5 index + triggers; skills (versioned, rollback).
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -242,6 +243,39 @@ _MIGRATIONS: list[tuple[int, str]] = [
         10,
         """
         ALTER TABLE tasks ADD COLUMN title TEXT;
+        """,
+    ),
+    (
+        11,
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
+            content,
+            content='memories',
+            content_rowid='rowid',
+            tokenize='unicode61'
+        );
+        CREATE TRIGGER IF NOT EXISTS memories_ai AFTER INSERT ON memories BEGIN
+            INSERT INTO memories_fts(rowid, content) VALUES (new.rowid, new.content);
+        END;
+        CREATE TRIGGER IF NOT EXISTS memories_ad AFTER DELETE ON memories BEGIN
+            INSERT INTO memories_fts(memories_fts, rowid, content)
+            VALUES ('delete', old.rowid, old.content);
+        END;
+        CREATE TRIGGER IF NOT EXISTS memories_au AFTER UPDATE ON memories BEGIN
+            INSERT INTO memories_fts(memories_fts, rowid, content)
+            VALUES ('delete', old.rowid, old.content);
+            INSERT INTO memories_fts(rowid, content) VALUES (new.rowid, new.content);
+        END;
+        CREATE TABLE IF NOT EXISTS skills (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            note TEXT,
+            UNIQUE(name, version)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skills_name ON skills(name, version);
         """,
     ),
 ]

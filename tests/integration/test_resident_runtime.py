@@ -517,3 +517,44 @@ def test_notes_ops(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
     listed = _request(pipe_name, {"op": "notes_list", "objective_id": "obj_x"})
     assert [note["content"] for note in listed["notes"]] == ["remember this"]
     assert _request(pipe_name, {"op": "notes_add", "content": "   "})["ok"] is False
+
+
+def test_memory_and_skill_ops(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    added = _request(
+        pipe_name,
+        {
+            "op": "memory",
+            "action": "add",
+            "kind": "project",
+            "source": "user",
+            "content": "the deploy uses Jenkins",
+        },
+    )
+    assert added["ok"] is True, added
+    search = _request(pipe_name, {"op": "memory", "action": "search", "query": "Jenkins deploy"})
+    assert search["hits"], search
+    contradiction = _request(
+        pipe_name,
+        {
+            "op": "memory",
+            "action": "add",
+            "kind": "project",
+            "source": "user",
+            "content": "the deploy does not use Jenkins",
+        },
+    )
+    assert contradiction["contradictions"], contradiction
+    assert _request(pipe_name, {"op": "memory", "action": "export"})["records"]
+
+    saved = _request(
+        pipe_name, {"op": "skill", "action": "save", "name": "demo-skill", "content": "v1"}
+    )
+    assert saved["ok"] is True and saved["version"] == 1
+    rolled = _request(
+        pipe_name, {"op": "skill", "action": "rollback", "name": "demo-skill", "version": 1}
+    )
+    assert rolled["ok"] is True and rolled["version"] == 2
+
+    missing = _request(pipe_name, {"op": "memory", "action": "confirm", "id": "missing"})
+    assert missing["ok"] is False

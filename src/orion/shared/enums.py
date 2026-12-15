@@ -86,6 +86,16 @@ class VerificationLevel(StrEnum):
     NONE = "none"  # model says it's done — NEVER a completion
 
 
+class MemoryKind(StrEnum):
+    """The five memory types (ROADMAP §7)."""
+
+    WORKING = "working"
+    EPISODIC = "episodic"
+    SEMANTIC = "semantic"
+    PROCEDURAL = "procedural"
+    PROJECT = "project"
+
+
 class SourceLabel(StrEnum):
     """Origin of a context record — ROADMAP §7.2."""
 

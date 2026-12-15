@@ -47,19 +47,22 @@ from orion.infrastructure.os.windows.stay_awake import StayAwake, is_low_battery
 from orion.infrastructure.persistence.sqlite.backup import ensure_restore_drill
 from orion.infrastructure.persistence.sqlite.conversations import ConversationStore
 from orion.infrastructure.persistence.sqlite.event_journal import EventJournal, append_event
+from orion.infrastructure.persistence.sqlite.memories import MemoryStore
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
 from orion.infrastructure.persistence.sqlite.project_notes import ProjectNoteStore
 from orion.infrastructure.persistence.sqlite.scheduled_jobs import (
     ScheduledJobRecord,
     SqliteScheduler,
 )
+from orion.infrastructure.persistence.sqlite.skills import SkillStore
 from orion.infrastructure.persistence.sqlite.snapshots import SnapshotStore
 from orion.infrastructure.persistence.sqlite.uow import UnitOfWork
 from orion.infrastructure.workers.runner import ProcessWorker, WorkerResult
+from orion.resident.memory_service import MemoryService
 from orion.resident.objective_runner import ObjectiveRunner
 from orion.resident.service import ResidentService
 from orion.resident.task_engine import StepSpec, TaskEngine
-from orion.shared.enums import SourceLabel
+from orion.shared.enums import MemoryKind, SourceLabel
 from orion.shared.safety import SafetyLevel
 from orion.supervisor.stop_controller import StopController
 from orion.verifiers import base as verifiers_base
@@ -118,6 +121,9 @@ class ResidentRuntime:
         self.journal = EventJournal(db_path)
         self.conversations = ConversationStore(db_path)
         self.project_notes = ProjectNoteStore(db_path)
+        self.memories = MemoryStore(db_path)
+        self.memory_service = MemoryService(self.memories)
+        self.skills = SkillStore(db_path)
         self.stop = StopController(stop_state_path)
         self.loop = asyncio.new_event_loop()
         self._lock = threading.Lock()
@@ -297,6 +303,100 @@ class ResidentRuntime:
                 {"role": m.role, "content": m.content, "created_at": m.created_at} for m in messages
             ],
         }
+
+    def memory_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]:
+        """Memory operations (Phase 6): provenance-preserving CRUD + FTS5 search."""
+        try:
+            if action == "add":
+                result = self.memory_service.remember(
+                    str(fields.get("content", "")),
+                    MemoryKind(str(fields.get("kind", "semantic"))),
+                    SourceLabel(str(fields.get("source", "user"))),
+                    float(fields.get("confidence", 1.0)),
+                    fields.get("scope"),
+                )
+                return {
+                    "op": "memory",
+                    "ok": True,
+                    "action": action,
+                    "entry": asdict(result["entry"]),
+                    "contradictions": result["contradictions"],
+                    "duplicates": result["duplicates"],
+                }
+            if action == "search":
+                hits = self.memories.search(
+                    str(fields.get("query", "")), int(fields.get("limit", 20))
+                )
+                return {
+                    "op": "memory",
+                    "ok": True,
+                    "action": action,
+                    "hits": [{"entry": asdict(h.entry), "rank": h.rank} for h in hits],
+                }
+            if action == "list":
+                kind = fields.get("kind")
+                entries = self.memories.list_all(
+                    MemoryKind(str(kind)) if kind else None,
+                    fields.get("scope"),
+                    int(fields.get("limit", 100)),
+                )
+                return {
+                    "op": "memory",
+                    "ok": True,
+                    "action": action,
+                    "entries": [asdict(e) for e in entries],
+                }
+            if action == "confirm":
+                entry = self.memories.confirm(str(fields["id"]), user=True)
+                return {"op": "memory", "ok": True, "action": action, "entry": asdict(entry)}
+            if action == "correct":
+                entry = self.memories.correct(str(fields["id"]), str(fields["content"]))
+                return {"op": "memory", "ok": True, "action": action, "entry": asdict(entry)}
+            if action == "delete":
+                deleted = self.memories.delete(str(fields["id"]))
+                return {"op": "memory", "ok": True, "action": action, "deleted": deleted}
+            if action == "export":
+                return {
+                    "op": "memory",
+                    "ok": True,
+                    "action": action,
+                    "records": self.memories.export(),
+                }
+            if action == "retention":
+                removed = self.memories.apply_retention(int(fields.get("keep_days", 90)))
+                return {"op": "memory", "ok": True, "action": action, "removed": removed}
+            if action == "contradictions":
+                return {
+                    "op": "memory",
+                    "ok": True,
+                    "action": action,
+                    "entries": [asdict(e) for e in self.memories.contradictions()],
+                }
+        except (ValueError, KeyError, PermissionError, OSError) as exc:
+            return {"op": "memory", "ok": False, "action": action, "error": str(exc)}
+        return {"op": "memory", "ok": False, "action": action, "error": "unknown action"}
+
+    def skill_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]:
+        try:
+            if action == "save":
+                saved = self.skills.save(
+                    str(fields["name"]), str(fields["content"]), str(fields.get("note", ""))
+                )
+                return {"op": "skill", "ok": True, "action": action, **asdict(saved)}
+            if action == "versions":
+                versions = self.skills.versions(str(fields["name"]))
+                return {
+                    "op": "skill",
+                    "ok": True,
+                    "action": action,
+                    "versions": [asdict(v) for v in versions],
+                }
+            if action == "rollback":
+                rolled = self.skills.rollback(str(fields["name"]), int(fields["version"]))
+                return {"op": "skill", "ok": True, "action": action, **asdict(rolled)}
+        except (ValueError, KeyError, OSError) as exc:
+            return {"op": "skill", "ok": False, "action": action, "error": str(exc)}
+        return {"op": "skill", "ok": False, "action": action, "error": "unknown action"}
 
     def notes_list(self, aggregate_id: str) -> dict[str, Any]:
         notes = self.project_notes.list_for(aggregate_id)

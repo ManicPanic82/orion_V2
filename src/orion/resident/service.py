@@ -48,6 +48,10 @@ class ResidentControl(Protocol):
 
     def events_since(self, seq: int, limit: int) -> dict[str, Any]: ...
 
+    def memory_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]: ...
+
+    def skill_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]: ...
+
     def notes_list(self, aggregate_id: str) -> dict[str, Any]: ...
 
     def notes_add(self, content: str, aggregate_id: str | None = None) -> dict[str, Any]: ...
@@ -185,6 +189,12 @@ class ResidentService:
             return self.control.start_objective(
                 str(message.get("intent", "")), str(message.get("workspace", ""))
             )
+        if op == "memory":
+            fields = {k: v for k, v in message.items() if k not in ("op", "action")}
+            return self.control.memory_op(str(message.get("action", "")), fields)
+        if op == "skill":
+            fields = {k: v for k, v in message.items() if k not in ("op", "action")}
+            return self.control.skill_op(str(message.get("action", "")), fields)
         if op == "notes_list":
             return self.control.notes_list(str(message.get("objective_id", "")))
         if op == "notes_add":

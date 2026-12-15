@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from orion.config import load_config, resident_pipe_name
 from orion.ui.activity import ActivityPage
 from orion.ui.chat import ChatPage
+from orion.ui.memory import MemoryPage
 from orion.ui.resident_client import ResidentMonitor, ResidentState, send_op
 
 
@@ -91,6 +92,7 @@ class MainWindow(QMainWindow):
         rail = QListWidget()
         rail.addItem("💬  Chat")
         rail.addItem("◷  Activity")
+        rail.addItem("🧠  Memory")
         rail.addItem("⚙  Settings")
         rail.setMaximumWidth(200)
         root.addWidget(rail)
@@ -99,12 +101,14 @@ class MainWindow(QMainWindow):
         self._stack = QStackedWidget()
         self._chat = ChatPage(resident_pipe_name())
         self._activity = ActivityPage(resident_pipe_name())
+        self._memory = MemoryPage(resident_pipe_name())
 
         self._settings_label = QLabel("Settings")
         self._settings_label.setWordWrap(True)
 
         self._stack.addWidget(self._chat)
         self._stack.addWidget(self._activity)
+        self._stack.addWidget(self._memory)
         self._stack.addWidget(self._settings_label)
 
         rail.currentRowChanged.connect(self._stack.setCurrentIndex)

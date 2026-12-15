@@ -43,8 +43,8 @@ def test_main_window_constructs_offscreen(app) -> None:
     window = MainWindow()
     try:
         assert window.windowTitle() == "Orion"
-        # RULE-B: Phase 2 shell exposes Chat + Activity + Settings.
-        assert window._stack.count() == 3
+        # RULE-B: Phase 6 shell exposes Chat + Activity + Memory + Settings.
+        assert window._stack.count() == 4
     finally:
         window.close()
         app.processEvents()
@@ -243,4 +243,45 @@ def test_away_summary_renders(app) -> None:
     finally:
         window._allow_close = True
         window.close()
+        app.processEvents()
+
+
+def test_memory_page_shows_provenance_and_controls(app, monkeypatch) -> None:
+    from orion.ui import memory as memory_module
+
+    calls: list[dict] = []
+    inferred = {
+        "id": "mem_1",
+        "kind": "semantic",
+        "content": "user prefers dark mode",
+        "source": "host",
+        "confidence": 0.6,
+        "scope": None,
+        "created_at": "t",
+        "last_confirmed_at": None,
+        "contradiction_ids": ["mem_2"],
+        "suppression_level": "none",
+    }
+
+    def fake_send_op(op, pipe_name=None, timeout_s=2.0, **fields):
+        calls.append({"op": op, **fields})
+        if fields.get("action") == "list":
+            return {"op": "memory", "ok": True, "entries": [inferred]}
+        if fields.get("action") == "export":
+            return {"op": "memory", "ok": True, "records": [inferred]}
+        return {"op": "memory", "ok": True}
+
+    monkeypatch.setattr(memory_module, "send_op", fake_send_op)
+    page = memory_module.MemoryPage("orion-test-pipe")
+    try:
+        assert page._list.count() == 1
+        text = page._list.item(0).text()
+        assert "~ Unconfirmed" in text
+        assert "contradiction" in text
+        assert "source=host" in text
+        page._list.setCurrentRow(0)
+        page.confirm_selected()
+        assert {"op": "memory", "action": "confirm", "id": "mem_1"} in calls
+    finally:
+        page.deleteLater()
         app.processEvents()
