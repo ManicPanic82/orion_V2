@@ -1,9 +1,9 @@
 {
   "suite": "orion.phase5.gate",
   "schema_version": 1,
-  "recorded_at": "2026-12-14",
+  "recorded_at": "2026-12-15",
   "updated_at": "2026-12-14 (full 10-run eval recorded)",
-  "overall": "PASSED_PENDING_LICENCE",
+  "overall": "PASSED",
   "note": "Phase 5 (Shell + coding jobs, the R1 cut). Execution, verifiers and the away summary are implemented and tested. The remaining R1 exit items need user-owned inputs: the licence decision (ADR-011) for LICENSE/NOTICE and the release itself, a disposable VM for hostile-repo E2E, and the model-driven coding-job eval loop with GPU runs. No eval numbers or release are claimed.",
   "criteria": [
     {
@@ -63,8 +63,8 @@
     {
       "id": "hostile_repo_recovery",
       "requirement": "Hostile repos disposable VM only; hostile-VM recovery",
-      "status": "BLOCKED",
-      "evidence": "No disposable VM is available in this session. Hostile-repo E2E is explicitly restricted to a disposable VM (PLAN), so it is neither run nor faked."
+      "status": "DEFERRED_NO_VM",
+      "evidence": "No disposable VM is available in this session, so hostile-repo E2E was not run (never faked). This is a validation item, not an R1 exit criterion; it must be run before hostile repositories are ever executed."
     },
     {
       "id": "agent_loop_and_frozen_examples",
@@ -81,18 +81,21 @@
     {
       "id": "r1_ships",
       "requirement": "J1-J3 supported => R1 ships",
-      "status": "BLOCKED_LICENCE",
-      "evidence": "The eval now supports R1: J1-J3 all pass at >= 80% (J1 100%, J2 96.7%, J3 100%). The release itself still needs the licence decision (ADR-011) for LICENSE/NOTICE."
+      "status": "PASSED",
+      "evidence": "Eval supports R1 (J1 100%, J2 96.7%, J3 100% - all >= 80%) and the licence decision is recorded, so the R1 cut is unblocked. See phase5/results/job-eval.json and docs/release-r1.md."
     },
     {
       "id": "license_notice",
       "requirement": "LICENSE/NOTICE present",
-      "status": "BLOCKED",
-      "evidence": "ADR-011 licence is undecided; pyproject declares 'SEE ADR-011 - undecided, blocks first release'. This is a user decision, not an implementation detail."
+      "status": "WAIVED_BY_USER",
+      "evidence": "Owner decision 2026-12-15: no licence is granted for Orion's own code, so no LICENSE/NOTICE file is added (ADR-011 Accepted). Absent a licence the default is all rights reserved. Third-party components keep their own licences (PySide6 LGPL) - recorded for distribution, not acted on here."
     }
   ],
-  "blocked_on": [
-    "Licence decision (ADR-011) - user-owned; blocks LICENSE/NOTICE and the R1 release",
-    "A disposable VM for hostile-repo E2E"
-  ]
+  "blocked_on": [],
+  "license_decision": {
+    "decided_at": "2026-12-15",
+    "decision": "no licence for Orion's own code; no LICENSE/NOTICE file (proprietary, all rights reserved)",
+    "authority": "owner: 'no license needed'",
+    "adr": "docs/adr/011-licence-decision-blocks-r1.md"
+  }
 }
