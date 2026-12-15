@@ -1,0 +1,119 @@
+{
+  "suite": "orion.phase7.routing",
+  "recorded_at": "2026-12-15T20:59:35.327591+00:00",
+  "policy": {
+    "primary_model": "orion-heretic-q4km",
+    "gain_threshold": 0.1,
+    "max_latency_penalty_ms": 2000.0
+  },
+  "profiles": [
+    {
+      "id": "orion-heretic-q4km",
+      "digest": "",
+      "task_kind": "J1",
+      "provider": "ollama",
+      "num_ctx": 8192,
+      "warm_tokens_per_sec": 49.3,
+      "first_token_ms": 7254.0,
+      "peak_vram_mb": 0,
+      "cold_start_s": 0.0,
+      "tool_call_valid_rate": 1.0,
+      "correct_capability_rate": 1.0,
+      "measured_at": "phase5 job-eval"
+    },
+    {
+      "id": "qwen3.5:2b",
+      "digest": "",
+      "task_kind": "J1",
+      "provider": "ollama",
+      "num_ctx": 8192,
+      "warm_tokens_per_sec": 43.0,
+      "first_token_ms": 2825.0000000000005,
+      "peak_vram_mb": 0,
+      "cold_start_s": 0.0,
+      "tool_call_valid_rate": 0.95,
+      "correct_capability_rate": 0.333,
+      "measured_at": "phase5 job-eval (2B)"
+    },
+    {
+      "id": "orion-heretic-q4km",
+      "digest": "",
+      "task_kind": "J2",
+      "provider": "ollama",
+      "num_ctx": 8192,
+      "warm_tokens_per_sec": 49.3,
+      "first_token_ms": 7254.0,
+      "peak_vram_mb": 0,
+      "cold_start_s": 0.0,
+      "tool_call_valid_rate": 1.0,
+      "correct_capability_rate": 0.967,
+      "measured_at": "phase5 job-eval"
+    },
+    {
+      "id": "qwen3.5:2b",
+      "digest": "",
+      "task_kind": "J2",
+      "provider": "ollama",
+      "num_ctx": 8192,
+      "warm_tokens_per_sec": 43.0,
+      "first_token_ms": 2825.0000000000005,
+      "peak_vram_mb": 0,
+      "cold_start_s": 0.0,
+      "tool_call_valid_rate": 0.95,
+      "correct_capability_rate": 0.0,
+      "measured_at": "phase5 job-eval (2B)"
+    },
+    {
+      "id": "orion-heretic-q4km",
+      "digest": "",
+      "task_kind": "J3",
+      "provider": "ollama",
+      "num_ctx": 8192,
+      "warm_tokens_per_sec": 49.3,
+      "first_token_ms": 7254.0,
+      "peak_vram_mb": 0,
+      "cold_start_s": 0.0,
+      "tool_call_valid_rate": 1.0,
+      "correct_capability_rate": 1.0,
+      "measured_at": "phase5 job-eval"
+    },
+    {
+      "id": "qwen3.5:2b",
+      "digest": "",
+      "task_kind": "J3",
+      "provider": "ollama",
+      "num_ctx": 8192,
+      "warm_tokens_per_sec": 43.0,
+      "first_token_ms": 2825.0000000000005,
+      "peak_vram_mb": 0,
+      "cold_start_s": 0.0,
+      "tool_call_valid_rate": 0.95,
+      "correct_capability_rate": 0.667,
+      "measured_at": "phase5 job-eval (2B)"
+    }
+  ],
+  "decisions": {
+    "J1": {
+      "chosen_model": "orion-heretic-q4km",
+      "reason": "primary orion-heretic-q4km: correct=1.00, first_token=7254ms, tool_valid=1.00; best specialist gain 0.00 does not justify switching",
+      "alternatives": [
+        "qwen3.5:2b (task=J1, correct=0.33, tool_valid=0.95, first_token=2825ms, tok/s=43.0) rejected: gain=-0.67 (threshold 0.1), latency=-4429ms"
+      ]
+    },
+    "J2": {
+      "chosen_model": "orion-heretic-q4km",
+      "reason": "primary orion-heretic-q4km: correct=0.97, first_token=7254ms, tool_valid=1.00; best specialist gain 0.00 does not justify switching",
+      "alternatives": [
+        "qwen3.5:2b (task=J2, correct=0.00, tool_valid=0.95, first_token=2825ms, tok/s=43.0) rejected: gain=-0.97 (threshold 0.1), latency=-4429ms"
+      ]
+    },
+    "J3": {
+      "chosen_model": "orion-heretic-q4km",
+      "reason": "primary orion-heretic-q4km: correct=1.00, first_token=7254ms, tool_valid=1.00; best specialist gain 0.00 does not justify switching",
+      "alternatives": [
+        "qwen3.5:2b (task=J3, correct=0.67, tool_valid=0.95, first_token=2825ms, tok/s=43.0) rejected: gain=-0.33 (threshold 0.1), latency=-4429ms"
+      ]
+    }
+  },
+  "summary": "2B correct rates are far below the 4B's for J1-J3, so no specialist switch is justified."
+}

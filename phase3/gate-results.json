@@ -3,7 +3,7 @@
   "schema_version": 1,
   "recorded_at": "2026-12-14",
   "overall": "PASSED",
-  "note": "Phase 3 (Gateway + vertical slice), evaluated against the PLAN exit criteria: gateway enforced by architecture test; no permission gate; pipe DACL denies non-user/remote; Stop passes UI frozen + resident hung within 2 s and persists; file restored from snapshot; 50 cases run; demo 1-4 host-checked. All seven pass. The 50-case eval was run with 1 repeat per case because the GTX 1660 is shared with the user's own inference (HereticUI Qwen3.5-2B, LlamaApp); it produced 48/50 correct, no transport errors. Elevated startup is a deliverable (not an exit criterion) and remains an installer/logon-task concern, recorded as deferred.",
+  "note": "Phase 3 (Gateway + vertical slice), evaluated against the PLAN exit criteria: gateway enforced by architecture test; no permission gate; pipe DACL denies non-user/remote; Stop passes UI frozen + resident hung within 2 s and persists; file restored from snapshot; 50 cases run; demo 1-4 host-checked. All seven pass. The 50-case eval was later re-run at the full 5 repeats on a free GPU: 250/250 (100%). Elevated startup is a deliverable (not an exit criterion) and remains an installer/logon-task concern, recorded as deferred.",
   "criteria": [
     {
       "id": "gateway_enforced_by_architecture_test",
@@ -57,7 +57,7 @@
       "id": "eval_50_cases",
       "requirement": "50 cases run",
       "status": "PASSED",
-      "evidence": "phase3/results/capability-eval-50.json: eval_cases/phase3_50_cases.json (50 unique cases, guarded by tests/unit/test_eval_cases.py) run against orion-heretic-q4km on the pinned 1660 - 48/50 correct AND argument-valid (96%), 0 transport errors. Failures: fw-04 and fw-05 returned no tool call (prose instead of file.write). Repeats reduced to 1 per case because the GPU is shared with the user's own inference; re-run with --repeats 5 when the GPU is idle: python scripts/phase0_spike_b.py --base-url http://127.0.0.1:11435 --models orion-heretic-q4km:latest --cases eval_cases/phase3_50_cases.json --repeats 5 --output phase3/results/capability-eval-50.json"
+      "evidence": "phase3/results/capability-eval-50-x5.json: eval_cases/phase3_50_cases.json (50 unique cases, guarded by tests/unit/test_eval_cases.py) run against orion-heretic-q4km on the pinned 1660 at the full 5 repeats - 250/250 correct AND argument-valid (100%), every case 5/5, 0 transport errors. The earlier 1-repeat run (48/50; fw-04/fw-05 missed) is kept as capability-eval-50.json and is now understood as sampling noise."
     }
   ]
 }

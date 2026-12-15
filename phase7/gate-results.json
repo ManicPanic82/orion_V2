@@ -32,8 +32,8 @@
     {
       "id": "specialists_only_with_measured_gain",
       "requirement": "Specialists only if eval gain justifies latency",
-      "status": "PASSED_POLICY",
-      "evidence": "The router switches from the primary only when a specialist's measured correct-rate gain >= threshold AND its first-token penalty is within the policy (or the gain-per-100ms is efficient); otherwise the primary stays and the rejection is recorded (tests/unit/test_routing.py: justified, unjustified, too-slow, unmeasured-primary cases). No specialist model was measured on this host, so none is enabled - the policy is what is verified."
+      "status": "PASSED",
+      "evidence": "The router switches from the primary only when a specialist's measured correct-rate gain >= threshold AND its first-token penalty is within the policy (or the gain-per-100ms is efficient); otherwise the primary stays and the rejection is recorded (tests/unit/test_routing.py: justified, unjustified, too-slow, unmeasured-primary cases). Measured on this host: qwen3.5:2b scored J1 33%, J2 0%, J3 67% (9 runs each) vs the 4B's 100%/96.7%/100%, so routing keeps the 4B for every kind and records the rejection with the measured gain (phase7/results/routing-evidence.json, phase5/results/job-eval-qwen35-2b.json)."
     },
     {
       "id": "optional_second_instance_980",

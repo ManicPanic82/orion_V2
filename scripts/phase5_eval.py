@@ -117,7 +117,9 @@ def main() -> int:
     parser.add_argument("--model", default="orion-heretic-q4km:latest")
     parser.add_argument("--base-url", default="http://127.0.0.1:11435")
     parser.add_argument("--num-ctx", type=int, default=8192)
+    parser.add_argument("--output", default=str(OUT))
     args = parser.parse_args()
+    output_path = Path(args.output)
 
     set_current_phase(5)
     workdir = Path(tempfile.mkdtemp(prefix="orion-eval5-"))
@@ -221,8 +223,8 @@ def main() -> int:
         "jobs": per_job,
         "results": results,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(per_job, indent=2))
     adapter.close()
     return 0
