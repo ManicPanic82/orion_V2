@@ -1,0 +1,24 @@
+<Configuration>
+  <!-- Disposable VM config for the hostile-repo E2E drill.
+       Start: double-click this file (requires the Windows Sandbox feature,
+       see scripts/hostile_vm/README.md). Everything is wiped when it closes.
+
+       The repo is mounted READ-ONLY so hostile code cannot modify it; only
+       the results folder is writable. -->
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>F:\WORK_IN_PROGRESS\Orion_V2</HostFolder>
+      <SandboxFolder>C:\Orion</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\Users\Richard\AppData\Local\Temp\orion-vm-results</HostFolder>
+      <SandboxFolder>C:\results</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <Networking>Enable</Networking>
+  <LogonCommand>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Orion\scripts\hostile_vm\sandbox_setup.ps1</Command>
+  </LogonCommand>
+</Configuration>
