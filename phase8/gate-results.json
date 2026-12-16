@@ -1,0 +1,39 @@
+{
+  "suite": "orion.phase8.gate",
+  "schema_version": 1,
+  "recorded_at": "2026-12-16",
+  "overall": "PASSED",
+  "note": "Phase 8 (Proactive intelligence, R3). Opt-in only: every monitor is off until the user enables a category. An event storm produces bounded work by construction (dedup + budgets). One control pauses all proactive work, and the global runtime pause/Stop also blocks it.",
+  "criteria": [
+    {
+      "id": "opt_in_monitors_schedules_event_objectives",
+      "requirement": "Opt-in monitors/schedules/event objectives",
+      "status": "PASSED",
+      "evidence": "`proactive` resident op (`propose`) for event-driven objectives plus the durable `proactive_proposal` scheduler job type for schedule-driven monitors; both go through the same policy. Defaults are off (ProactiveSection.enabled False, empty categories) - tests/unit/test_proactive_policy.py::test_disabled_by_default, tests/integration/test_resident_runtime.py::test_proactive_disabled_by_default."
+    },
+    {
+      "id": "budget_quiet_hours_dedup_categories",
+      "requirement": "Initiative budget, quiet hours, dedup, categories",
+      "status": "PASSED",
+      "evidence": "ProactiveGovernor: per-category opt-in, quiet hours incl. midnight wrap, max_per_hour and max_per_day, fingerprint dedup window that expires. 8 unit tests. History is persisted (migration 014) so budgets/dedup survive restart."
+    },
+    {
+      "id": "one_global_pause",
+      "requirement": "One global pause",
+      "status": "PASSED",
+      "evidence": "A single `proactive pause` blocks every category (and `resume` clears it); the runtime's own pause/Stop also blocks proposals. test_proactive_storm_is_bounded_and_one_pause_stops_it asserts a proposal after pause is refused with reason 'globally paused'."
+    },
+    {
+      "id": "bounded_work_event_storm",
+      "requirement": "Bounded work; event storm yields bounded work/notifications",
+      "status": "PASSED",
+      "evidence": "20 rapid proposals with max_per_hour=2 produced exactly 2 allowed initiatives and exactly 2 needs_you Notification events (runtime storm test). Repeated identical subjects collapse on dedup."
+    },
+    {
+      "id": "e2e_policies_only_one_control",
+      "requirement": "E2E: policies only, one-control pause",
+      "status": "PASSED",
+      "evidence": "The runtime test drives the policy over the real pipe: proposals -> pause -> refused -> resume; the scheduled monitor test shows a durable job firing under the same policy."
+    }
+  ]
+}
