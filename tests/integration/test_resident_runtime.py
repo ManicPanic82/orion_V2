@@ -55,9 +55,11 @@ def runtime_env(
     db = tmp_path / "resident.db"
     migrate(db)
     pipe_name = f"orion-rt-{uuid.uuid4().hex[:8]}"
-    kwargs = getattr(request, "param", None) or {}
+    kwargs = dict(getattr(request, "param", None) or {})
+    overrides = kwargs.pop("config_overrides", None)
+    config = OrionConfig.model_validate(overrides) if overrides else OrionConfig()
     runtime = ResidentRuntime(
-        OrionConfig(),
+        config,
         db,
         tmp_path / "stop-state.json",
         pipe_name=pipe_name,
@@ -617,3 +619,101 @@ def test_models_ops_profile_route_decisions(
     assert resources["resources"]["mode"] in ("full", "reduced_context", "no_model")
     invalid = _request(pipe_name, {"op": "models", "action": "profile_upsert"})
     assert invalid["ok"] is False
+
+
+@pytest.mark.parametrize(
+    "runtime_env",
+    [
+        {
+            "config_overrides": {
+                "proactive": {
+                    "enabled": True,
+                    "categories": ["insight"],
+                    "max_per_hour": 2,
+                    "max_per_day": 5,
+                    "dedup_window_s": 3600,
+                }
+            }
+        }
+    ],
+    indirect=True,
+)
+def test_proactive_storm_is_bounded_and_one_pause_stops_it(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    allowed = 0
+    for index in range(20):
+        response = _request(
+            pipe_name,
+            {
+                "op": "proactive",
+                "action": "propose",
+                "category": "insight",
+                "subject": f"subject {index}",
+                "title": "Suggestion",
+            },
+        )
+        allowed += 1 if response.get("allowed") else 0
+    assert allowed == 2  # hourly budget bounds the storm
+
+    assert _request(pipe_name, {"op": "proactive", "action": "pause"})["paused"] is True
+    blocked = _request(
+        pipe_name,
+        {
+            "op": "proactive",
+            "action": "propose",
+            "category": "insight",
+            "subject": "after pause",
+            "title": "x",
+        },
+    )
+    assert blocked["allowed"] is False
+    assert "paused" in blocked["reason"]
+    assert _request(pipe_name, {"op": "proactive", "action": "resume"})["paused"] is False
+
+    # Each allowed proposal produced exactly one needs_you notification.
+    events = _events_since(pipe_name, 0)
+    notifications = [
+        e
+        for e in events
+        if e["event_type"] == "Notification" and e["notification_kind"] == "needs_you"
+    ]
+    assert len(notifications) == 2
+
+
+def test_proactive_disabled_by_default(runtime_env: tuple[ResidentRuntime, str, Path]) -> None:
+    _runtime, pipe_name, _db = runtime_env
+    response = _request(
+        pipe_name,
+        {
+            "op": "proactive",
+            "action": "propose",
+            "category": "insight",
+            "subject": "anything",
+            "title": "Suggestion",
+        },
+    )
+    assert response["allowed"] is False
+    assert "disabled" in response["reason"]
+
+
+def test_scheduled_proactive_proposal_is_policy_bounded(
+    runtime_env: tuple[ResidentRuntime, str, Path],
+) -> None:
+    import time as _time
+
+    runtime, _pipe_name, _db = runtime_env
+    job = runtime.scheduler.schedule(
+        "proactive_proposal",
+        run_at=_time.time() - 1,
+        payload={"category": "insight", "subject": "scheduled", "title": "Check-in"},
+    )
+    import time as time_module
+
+    deadline = time_module.monotonic() + 10
+    while time_module.monotonic() < deadline:
+        if runtime.scheduler.get(job.id).status == "done":
+            break
+        time_module.sleep(0.1)
+    assert runtime.scheduler.get(job.id).status == "done"

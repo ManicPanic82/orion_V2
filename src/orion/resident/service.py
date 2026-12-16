@@ -56,6 +56,8 @@ class ResidentControl(Protocol):
 
     def models_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]: ...
 
+    def proactive_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]: ...
+
     def experience_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]: ...
 
     def notes_list(self, aggregate_id: str) -> dict[str, Any]: ...
@@ -140,7 +142,10 @@ class ResidentService:
         try:
             while True:
                 message = conn.recv()
-                response = self._dispatch(message)
+                try:
+                    response = self._dispatch(message)
+                except Exception as exc:  # a control-plane bug must not hang the client
+                    response = {"op": "error", "code": "dispatch_error", "detail": str(exc)}
                 conn.send(response)
                 if response.get("op") == "shutdown":
                     self._shutdown = True
@@ -210,6 +215,9 @@ class ResidentService:
         if op == "models":
             fields = {k: v for k, v in message.items() if k not in ("op", "action")}
             return self.control.models_op(str(message.get("action", "")), fields)
+        if op == "proactive":
+            fields = {k: v for k, v in message.items() if k not in ("op", "action")}
+            return self.control.proactive_op(str(message.get("action", "")), fields)
         if op == "notes_list":
             return self.control.notes_list(str(message.get("objective_id", "")))
         if op == "notes_add":

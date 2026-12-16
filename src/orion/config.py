@@ -85,7 +85,15 @@ class SecuritySection(_Section):
 
 
 class ProactiveSection(_Section):
+    """Opt-in only: every monitor is off until the user enables a category."""
+
     enabled: bool = False
+    categories: list[str] = Field(default_factory=list)
+    max_per_hour: int = Field(default=2, ge=0)
+    max_per_day: int = Field(default=10, ge=0)
+    dedup_window_s: int = Field(default=3600, ge=0)
+    quiet_hours_start: str | None = None  # "22:00"
+    quiet_hours_end: str | None = None  # "07:00"
 
 
 class UiSection(_Section):

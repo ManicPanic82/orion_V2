@@ -32,6 +32,12 @@ from orion.application.cognitive.context_budget import ContextBudget
 from orion.application.cognitive.request_builder import HistoryTurn, build_request
 from orion.application.gateway.action_gateway import ActionGateway
 from orion.application.ports.model import ModelProvider
+from orion.application.proactive.policy import (
+    Initiative,
+    ProactiveGovernor,
+    ProactivePolicy,
+    QuietHours,
+)
 from orion.application.resource.manager import ActivityTracker, ResourceGovernor
 from orion.application.routing.router import ModelRouter, RoutingPolicy
 from orion.capabilities.registry import CapabilityRegistry, default_registry
@@ -41,6 +47,7 @@ from orion.domain.models import Budgets, DomainEvent, Limits, ModelProfile
 from orion.infrastructure.ipc.pipe import PIPE_ERROR, PipeClient
 from orion.infrastructure.os.windows.notify import (
     NOTIFY_DONE,
+    NOTIFY_NEEDS_YOU,
     NOTIFY_STUCK,
     Notification,
     Notifier,
@@ -54,6 +61,7 @@ from orion.infrastructure.persistence.sqlite.experiences import ExperienceStore
 from orion.infrastructure.persistence.sqlite.memories import MemoryStore
 from orion.infrastructure.persistence.sqlite.migrations import get_schema_version
 from orion.infrastructure.persistence.sqlite.model_profiles import ModelProfileStore
+from orion.infrastructure.persistence.sqlite.proactive import ProactiveLogStore
 from orion.infrastructure.persistence.sqlite.project_notes import ProjectNoteStore
 from orion.infrastructure.persistence.sqlite.scheduled_jobs import (
     ScheduledJobRecord,
@@ -131,6 +139,8 @@ class ResidentRuntime:
         self.documents = DocumentStore(db_path)
         self.experiences = ExperienceStore(db_path)
         self.profiles = ModelProfileStore(db_path)
+        self.proactive_log = ProactiveLogStore(db_path)
+        self._proactive_paused = False
         self.skills = SkillStore(db_path)
         self.stop = StopController(stop_state_path)
         self.loop = asyncio.new_event_loop()
@@ -531,6 +541,94 @@ class ResidentRuntime:
             return {"op": "skill", "ok": False, "action": action, "error": str(exc)}
         return {"op": "skill", "ok": False, "action": action, "error": "unknown action"}
 
+    def proactive_policy(self) -> ProactivePolicy:
+        section = self.config.proactive
+        quiet = (
+            QuietHours(section.quiet_hours_start, section.quiet_hours_end)
+            if section.quiet_hours_start and section.quiet_hours_end
+            else None
+        )
+        return ProactivePolicy(
+            enabled=section.enabled,
+            categories=frozenset(section.categories),
+            max_per_hour=section.max_per_hour,
+            max_per_day=section.max_per_day,
+            dedup_window_s=section.dedup_window_s,
+            quiet_hours=quiet,
+        )
+
+    def proactive_op(self, action: str, fields: dict[str, Any]) -> dict[str, Any]:
+        """Proactive initiatives (Phase 8): opt-in, budgeted, one global pause."""
+        if action == "pause":
+            with self._lock:
+                self._proactive_paused = True
+            return {"op": "proactive", "ok": True, "action": action, "paused": True}
+        if action == "resume":
+            with self._lock:
+                self._proactive_paused = False
+            return {"op": "proactive", "ok": True, "action": action, "paused": False}
+        if action == "status":
+            with self._lock:
+                paused = self._proactive_paused
+            policy = self.proactive_policy()
+            return {
+                "op": "proactive",
+                "ok": True,
+                "action": action,
+                "enabled": policy.enabled,
+                "paused": paused,
+                "categories": sorted(policy.categories),
+                "recent_initiatives": len(self.proactive_log.recent()),
+            }
+        if action == "propose":
+            with self._lock:
+                paused = self._proactive_paused
+            if paused:
+                return {
+                    "op": "proactive",
+                    "ok": True,
+                    "allowed": False,
+                    "reason": "globally paused",
+                }
+            if self._dispatch_blocked():
+                return {
+                    "op": "proactive",
+                    "ok": True,
+                    "allowed": False,
+                    "reason": "stopped or paused",
+                }
+            initiative = Initiative(
+                category=str(fields.get("category", "")),
+                subject=str(fields.get("subject", "")),
+                title=str(fields.get("title", "")),
+                fingerprint=str(fields.get("fingerprint", "")),
+            )
+            governor = ProactiveGovernor(
+                self.proactive_policy(), history=self.proactive_log.recent()
+            )
+            decision = governor.evaluate(initiative)
+            if not decision.allowed:
+                return {"op": "proactive", "ok": True, "allowed": False, "reason": decision.reason}
+            record = governor.record(initiative)
+            initiative_id = self.proactive_log.record(
+                initiative.category, initiative.subject, initiative.title, record.fingerprint
+            )
+            self._notifier.send(
+                Notification(
+                    NOTIFY_NEEDS_YOU,
+                    title=initiative.title or "Orion has a suggestion",
+                    body=initiative.subject,
+                )
+            )
+            return {
+                "op": "proactive",
+                "ok": True,
+                "allowed": True,
+                "id": initiative_id,
+                "reason": decision.reason,
+            }
+        return {"op": "proactive", "ok": False, "action": action, "error": "unknown action"}
+
     def notes_list(self, aggregate_id: str) -> dict[str, Any]:
         notes = self.project_notes.list_for(aggregate_id)
         return {"op": "notes", "ok": True, "notes": [asdict(note) for note in notes]}
@@ -884,6 +982,11 @@ class ResidentRuntime:
                     result = await asyncio.to_thread(self._execute_capability, job)
                 elif job.job_type == "noop":
                     result = WorkerResult(success=True, parsed={"success": True})
+                elif job.job_type == "proactive_proposal":
+                    # A monitor firing on schedule: the same opt-in/budget/dedup
+                    # policy as user-facing proposals decides whether it acts.
+                    proposal = self.proactive_op("propose", job.payload)
+                    result = WorkerResult(success=True, parsed=proposal)
                 else:
                     result = WorkerResult(success=False, error=f"unknown job type {job.job_type!r}")
             if result.success:

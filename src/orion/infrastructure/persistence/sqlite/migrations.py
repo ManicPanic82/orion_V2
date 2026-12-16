@@ -14,6 +14,7 @@ Migration 010: tasks.title (user-visible step name survives restart).
 Migration 011: memories FTS5 index + triggers; skills (versioned, rollback).
 Migration 012: documents (FTS5) + experiences (what past runs taught us).
 Migration 013: model_profiles (measured capability) + routing_decisions.
+Migration 014: proactive_initiatives (budget + dedup history, opt-in).
 
 Migrations are additive only: never edit an applied migration; add a new
 one. ``migrate`` applies pending migrations in order and records each in
@@ -348,6 +349,23 @@ _MIGRATIONS: list[tuple[int, str]] = [
         );
         CREATE INDEX IF NOT EXISTS idx_routing_decisions_kind
             ON routing_decisions(task_kind, created_at);
+        """,
+    ),
+    (
+        14,
+        """
+        CREATE TABLE IF NOT EXISTS proactive_initiatives (
+            id TEXT PRIMARY KEY,
+            category TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            title TEXT NOT NULL,
+            fingerprint TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_proactive_created
+            ON proactive_initiatives(created_at);
+        CREATE INDEX IF NOT EXISTS idx_proactive_fingerprint
+            ON proactive_initiatives(fingerprint, created_at);
         """,
     ),
 ]
