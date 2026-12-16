@@ -63,8 +63,8 @@
     {
       "id": "hostile_repo_recovery",
       "requirement": "Hostile repos disposable VM only; hostile-VM recovery",
-      "status": "DEFERRED_NO_VM",
-      "evidence": "No disposable VM is available in this session, so hostile-repo E2E was not run (never faked). This is a validation item, not an R1 exit criterion; it must be run before hostile repositories are ever executed."
+      "status": "HARNESS_READY_VM_REQUIRED",
+      "evidence": "The hostile-repo drill is implemented: tests/e2e/hostile_fixtures.py (hang, flood, spawn and escape repositories) and tests/e2e/test_hostile_repos.py, which refuses to run any hostile code unless ORION_DISPOSABLE_VM=1 (the guard itself is tested on the host: 1 passed, 3 skipped). In a VM it asserts the worker timeout kills the hanging tree, flooding output stays bounded, and spawned grandchildren are cleaned. Execution still requires a disposable VM, which is not available here; the blast-radius reason is documented in the escape fixture."
     },
     {
       "id": "agent_loop_and_frozen_examples",
